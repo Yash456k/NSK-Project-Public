@@ -37,6 +37,13 @@ for await (const line of input) {
     assert(calls.slice(0, 64).every((call) => call.lost && !call.body))
     assert(calls.slice(64).every((call) => !call.lost && call.body))
     assert.deepEqual(calls.slice(0, 64).map((r) => r.op), calls.slice(66, 130).map((r) => r.op))
+    assert.equal(doc._id, 5000)
+    assert.deepEqual(calls[64].op, { board: 5000, kind: 'tick', id: 64, time: 180000 })
+    assert.deepEqual(calls[65].op, { board: 5000, kind: 'hold', id: 65, first: 0, units: 2 })
+    assert(record.before.holds.some(h => h.ref === 0 && h.first === 0 && h.end === 2 && !h.paid && h.until === 180000))
+    for (const [i, rival] of calls.slice(130).entries()) {
+      assert.deepEqual(rival.op, { board: 5000, kind: 'hold', id: 66 + i, first: 1, units: 2 })
+    }
     auditBoard(record.before, calls.slice(0, 64))
     auditBoard(doc, calls)
     assert.deepEqual(doc.log.slice(0, 64), record.before.log)
@@ -70,6 +77,7 @@ assert.equal(boards.size, expected)
 assert.equal(report.leases.boards, expected)
 assert.equal(report.leases.operations, expected * 100)
 const { reads, writes, retries } = report.leases.commands
+assert([reads, writes, retries].every(n => Number.isSafeInteger(n) && n >= 0))
 assert.equal(reads, writes)
 assert.equal(writes - retries, revisions)
 assert.deepEqual(counts, report.leases.counts)

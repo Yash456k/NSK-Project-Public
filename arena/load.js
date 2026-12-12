@@ -58,6 +58,11 @@ const p95 = (values) => values.sort((a, b) => a - b)[Math.ceil(values.length * 0
 export function auditTraffic({ rate, seconds, seed, records, docs, elapsed, mode, commands, trial }) {
   const requests = traffic(rate, seconds, seed)
   assert.equal(records.length, requests.length)
+  assert(Number.isFinite(elapsed) && elapsed > 0)
+  // A dropped request needs 500 earlier requests that haven't finished.
+  // Count completions independently of response order across workers.
+  const ends = records.filter(r => !r.shed).map(r => r.end).sort((a, b) => a - b)
+  let finished = 0
   const expected = new Map(requests.map(({ board }) => [board, { _id: board }]))
   const winners = new Map()
   const latencies = [], delays = [], successful = []
@@ -67,7 +72,11 @@ export function auditTraffic({ rate, seconds, seed, records, docs, elapsed, mode
     assert.deepEqual(r.request, requests[i])
     const due = i * 1000 / rate
     assert(r.start >= due && r.start <= elapsed)
+    if (i) assert(r.start >= records[i - 1].start)
+    while (ends[finished] < r.start) finished++
     if (r.shed) {
+      assert.equal(r.shed, true)
+      assert(i - shed - finished >= size, 'Shed while capacity was available')
       assert(!('status' in r) && !('end' in r) && !('body' in r))
       shed++
       return
@@ -98,6 +107,7 @@ export function auditTraffic({ rate, seconds, seed, records, docs, elapsed, mode
   assert(winners.size > 0)
   if (['direct', 'filtered'].includes(mode)) assert.equal(commands.writes, latencies.length)
   assert.equal(commands.reads, mode === 'filtered' ? latencies.length - winners.size : 0)
+  assert.equal(commands.retries, 0)
   assert(Number.isInteger(commands.writes) && commands.writes > 0 && commands.writes <= latencies.length)
   const delay = p95(delays)
   const receivedPerSecond = latencies.length / Math.max(seconds, elapsed / 1000)

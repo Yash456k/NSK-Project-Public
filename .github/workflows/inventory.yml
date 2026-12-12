@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
+      - name: Check that the offline replay matches the archived measurements
+        run: |
+          npm run arena:build
+          git diff --exit-code -- docs/arena/index.html
       - name: Run HTTP races and independently replay all receipts
         run: npm run lab -- "$PROFILE"
         env:
