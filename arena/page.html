@@ -21,6 +21,7 @@
     <a href="#race" aria-current="page">The race</a>
     <a href="#collision">Overlap</a>
     <a href="#crash">Crash</a>
+    <a href="#refund">Refund</a>
     <a href="#traffic">Traffic</a>
     <a href="#calendar">Calendar</a>
   </nav>
@@ -126,6 +127,42 @@
     <p id="caption" aria-live="polite"></p>
   </details>
 </section>
+<section data-scene="refund" hidden aria-labelledby="refundTitle">
+  <div class="intro">
+    <div class="tag">Private app · Simulated payment</div>
+    <h2 id="refundTitle">Paid too late.<em>Refunded twice?</em></h2>
+    <p>Maya paid for two hours, but Dev had already claimed one after her hold expired. The club sends a full refund. Then the server crashes.</p>
+    <button id="refundNext" class="play" aria-controls="refundScreen"><span aria-hidden="true">→</span> <b>Lose the reply</b></button>
+    <p class="fine">Step through the test. No real money moves.</p>
+  </div>
+  <figure class="screen" id="refundScreen">
+    <div class="row"><small>Maya’s refund</small><span class="live" id="refundPhase"></span></div>
+    <div class="steps" role="group" aria-label="Inspect the refund">
+      <button>1. Paid</button><button>2. Crash</button><button>3. Restart</button><button>4. Check</button>
+    </div>
+    <div class="ledger">
+      <div><small>Club record</small><strong id="clubState"></strong></div>
+      <svg viewBox="0 0 64 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path class="send" d="M3 15H59M49 5L59 15L49 25"/>
+        <path class="lost" d="M1 15H15M49 15H63M23 6L41 24M23 24L41 6"/>
+        <path class="back" d="M61 15H5M15 5L5 15L15 25"/>
+        <path class="match" d="M17 14L28 25L49 4"/>
+      </svg>
+      <div><small>Provider</small><strong id="providerState"></strong></div>
+    </div>
+    <div class="tally"><span>Refunds <b id="refundCount"></b></span><span>Lookups <b id="lookupCount"></b></span><span>Dev’s slot <b>Held</b></span></div>
+    <figcaption class="refundStory" aria-live="polite" aria-atomic="true">
+      <strong id="refundEvent"></strong>
+      <p id="refundNote"></p>
+    </figcaption>
+  </figure>
+  <details>
+    <summary>What did the restart test actually do?</summary>
+    <p>The real booking API ran on a disposable database. A simulated provider accepted the refund, then the test killed the API before the reply arrived. A fresh process read the existing payment record and checked the provider on its next scheduled pass. No one resent the payment notification to trigger recovery.</p>
+    <p id="refundProof"></p>
+    <p>The names and playback timing are illustrative. This scene summarizes a private application test. The public lab recordings cover different experiments. This test cannot establish how a live payment provider will behave.</p>
+  </details>
+</section>
 <section data-scene="traffic" hidden aria-labelledby="trafficTitle">
   <div class="intro">
     <div class="tag">Four strategies · One host</div>
@@ -170,7 +207,7 @@
   </details>
 </section>
 <div class="pager">
-  <div><small id="position"></small><div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div><small id="position"></small><div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
   <a id="next" href="#collision"><span>Next</span> <b></b> <i>→</i></a>
 </div>
 </main>
@@ -182,7 +219,7 @@
 </footer>
 <noscript>Enable JavaScript to play the recorded tests or follow the GitHub link to read the results.</noscript>
 <script>
-const {summary, availability, rebooking, race} = /*ARCHIVE*/
+const {summary, availability, rebooking, refund, race} = /*ARCHIVE*/
 /*SCRIPT*/
 </script>
 </body>

@@ -31,3 +31,33 @@ test('the race refuses a changed court, bad timing, missing reply or second winn
   reject(rows => { rows.at(-1)[2] = 200 })
   reject(rows => { rows.at(-1)[2] = 503 })
 })
+
+test('the refund scene includes only the simulated drill totals and matches the menu order', async () => {
+  const viewer = await read('arena/index.html')
+  const refund = JSON.parse(await read('arena/refund.json'))
+  assert.deepEqual(refund, {
+    source: 'isolated application test', provider: 'simulated',
+    refundRequests: 1, statusLookups: 1, refunds: 1, receipts: 1, replacementUnchanged: true,
+  })
+  assert(viewer.includes('"refund":' + JSON.stringify(refund)))
+  const scenes = [...viewer.matchAll(/<section data-scene="([^"]+)"/g)].map(match => match[1])
+  const menu = viewer.match(/<nav [^>]+>([\s\S]*?)<\/nav>/)[1]
+  assert.deepEqual(scenes, ['race', 'collision', 'crash', 'refund', 'traffic', 'calendar'])
+  assert.deepEqual([...menu.matchAll(/href="#([^"]+)"/g)].map(match => match[1]), scenes)
+  const progress = viewer.match(/<div class="progress"[^>]+>(.*?)<\/div>/)[1]
+  assert.equal(progress.match(/<i>/g).length, scenes.length)
+  assert.match(viewer, /Private app · Simulated payment/)
+})
+
+test('the calendar scene uses all ten samples per path and keeps the measured slot count', async () => {
+  const availability = JSON.parse(await read('arena/availability.json'))
+  assert.equal(availability.history, 10000)
+  assert.equal(availability.results, 48)
+  assert.deepEqual(availability.bytes, [824230, 4066])
+  assert.equal(availability.samplesMs.length, 2)
+  for (const samples of availability.samplesMs) {
+    assert.equal(samples.length, 10)
+    assert(samples.every(n => Number.isFinite(n) && n > 0))
+  }
+  assert((await read('arena/index.html')).includes('"availability":' + JSON.stringify(availability)))
+})

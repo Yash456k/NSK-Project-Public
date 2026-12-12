@@ -42,9 +42,17 @@ Each pair shows trial one / trial two. Under light load the fixed timer added la
 - Commands count worker reservation reads and writes observed by the driver. Setup, snapshots and audit reads are outside those counters. Revision mismatches are retries in the lease experiment. The paced runs use no revision loop.
 - The [recording revision](https://github.com/Yash456k/NSK-Project-Public/tree/b078a815bc4ce84d0ad5fe20fdddd2dafd329e2e) ran on one Ubuntu runner with four CPUs, Node 22.23.5, a separate client, three workers and one local MongoDB 7.0.24 replica set member. Journaled majority writes here have no network replication delay. All processes share CPU. These results cannot predict sustained production capacity.
 
-## App measurement
+## The refund reply never arrives
 
-A separate local test used the private application controller and a disposable database. A synthetic guest requested the calendar for a court with 10,000 historical bookings, 48 active entries, one cancellation and one later reservation outside the window. Limiting the query and returned fields preserved the 48 visible slots. JSON fell from 824,230 to 4,066 bytes. The local medians were 677.2 and 6.6 ms over ten alternating samples per path after warm-up, including serialization. Browser and network time are excluded. [Aggregate measurements](availability.json) are included for inspection. This test requires the private app and is separate from the public verifier. The change is under review.
+[Step through the refund](https://yash456k.github.io/NSK-Project-Public/#refund). A player paid for two hours, but one hold had already expired. The next player had that slot. How can the club return the payment without taking the slot back or sending money twice?
+
+In an isolated test of the application, a simulated payment provider accepted the refund. The test stopped the API process before it received the answer. A fresh process connected to the same disposable database. Its scheduled check found the existing refund without a second payment notification. Even after a duplicate notification, the result was **one refund request, one lookup, one completed refund and one saved receipt**. The replacement hold stayed unchanged.
+
+The scene illustrates these [aggregate results](refund.json) with fictional names and shortened timing. The application test uses a real HTTP server, a local database and a simulated provider. The public repository checks the summary used by the viewer. Repeating the server test requires the private application. This experiment does not measure live payment delivery or settlement times.
+
+## Calendar measurement
+
+A separate local test used the private application controller and a disposable database. A synthetic guest requested the calendar for a court with 10,000 historical bookings, 48 active entries, one cancellation and one later reservation outside the window. Limiting the query and returned fields preserved the 48 visible slots. JSON fell from 824,230 to 4,066 bytes. The local medians were 1,077.9 and 9.6 ms over ten alternating samples per path after warm-up, including serialization. Browser and network time are excluded. [Aggregate measurements](availability.json) are included for inspection. This test requires the private app and is separate from the public verifier. The change is under review.
 
 ## Reproduce the experiments
 
@@ -73,4 +81,4 @@ The [verifier](../../arena/verify.js) checks the workload schedule, replays reco
 
 Worker command counters and process signals are reported by the harness and checked for consistency. Replay cannot authenticate the machine or independently observe a process death. Warm-ups are excluded. The CI artifact also contains the original recording under `arena-full/` while GitHub retains it.
 
-Run `npm run arena:build` after changing the [page template](../../arena/page.html), [styles](../../arena/page.css), [interactions](../../arena/page.js) or archived measurements. The generated [viewer](index.html) works offline. Its first scene extracts 500 observations from [the original burst replay](../lab/replay.html). The Arena archive covers the control, crash, lifecycle and paced tests. Each experiment links to its own evidence.
+Run `npm run arena:build` after changing the [page template](../../arena/page.html), [styles](../../arena/page.css), [interactions](../../arena/page.js) or archived measurements. The generated [viewer](index.html) works offline. Its first scene extracts 500 observations from [the original burst replay](../lab/replay.html). The Arena archive covers the control, crash, lifecycle and paced tests. The calendar and refund scenes use separate application summaries. Neither is included in the public load-test recording.

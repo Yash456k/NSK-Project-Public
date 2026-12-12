@@ -141,7 +141,7 @@ text('controlProof', 'The start-only rule passed the same-start race. With overl
 // The receipt is history. The court owner is current state. Retrying the
 // original operation after replacement must preserve both.
 const [original, clock, replacement] = rebooking
-const steps = buttons('.steps')
+const steps = buttons('#crashScreen .steps')
 const events = [
   ['Start', 'Saved', 'Maya’s hold', 'Maya gets a temporary hold.', 'The database saves her result with a unique request ID. The server still has to send her the answer.'],
   ['Connection lost', 'No reply', 'Maya’s hold', 'The server crashes.', 'Maya gets no answer. Her hold is still on the court and the database still remembers her request.'],
@@ -205,6 +205,44 @@ function inspect() {
     ' Retry matched.')
 }
 inspect()
+
+const refundSteps = buttons('#refundScreen .steps')
+const refundFrames = [
+  ['Saved', 'Refund due', 'Waiting', 'Lose the reply', 'The club saves what it owes.',
+    'Maya can’t use both hours. The club releases her remaining hold and records the full refund before sending it.'],
+  ['No reply', 'Unknown', 'Refunded', 'Restart the server', 'The two records disagree.',
+    'The provider accepted the refund. We killed the server before it got the answer. The club still sees a payment that needs a refund.'],
+  ['Restarted', 'Checking', 'Refunded', 'Check the result', 'Ask what happened first.',
+    'The new server finds the unfinished record. Its scheduled check asks the provider for the refund history without sending any money.'],
+  ['Matched', 'Refunded', 'Refunded', 'Start again', 'One refund. Dev keeps the court.',
+    'The payment and amount match. The club records the refund as complete. A late copy of the payment notification changes nothing.'],
+]
+let refundStep = 0
+function showRefund(i) {
+  refundStep = i
+  select(refundSteps, i)
+  const [phase, club, provider, action, title, explanation] = refundFrames[i]
+  $('refundScreen').dataset.state = ['send', 'lost', 'back', 'match'][i]
+  text('refundPhase', phase)
+  $('refundPhase').classList.toggle('warn', i === 1)
+  text('clubState', club)
+  text('providerState', provider)
+  text('refundCount', i > 0 ? refund.refunds : 0)
+  text('lookupCount', i >= 2 ? refund.statusLookups : 0)
+  text('refundEvent', title)
+  text('refundNote', explanation)
+  $('refundNext').querySelector('b').textContent = action
+  $('refundNext').querySelector('span').textContent = i === 3 ? '↺' : '→'
+}
+refundSteps.forEach((button, i) => button.onclick = () => showRefund(i))
+$('refundNext').onclick = () => {
+  showRefund((refundStep + 1) % refundFrames.length)
+  revealPlayback($('refundScreen'))
+}
+showRefund(0)
+text('refundProof', 'Recorded totals · ' + refund.refundRequests + ' refund request · ' +
+  refund.statusLookups + ' status lookup · ' + refund.receipts + ' receipt · ' +
+  refund.refunds + ' completed refund. The replacement hold was unchanged.')
 
 function meter(container, label, value, ratio, detail, warning = false) {
   const row = document.createElement('div')
@@ -279,7 +317,7 @@ calendar(0)
 
 const pages = [...document.querySelectorAll('[data-scene]')]
 const nav = [...document.querySelectorAll('nav a')]
-const nextLabels = ['Can two bookings overlap?', 'What if the server crashes?', 'How fast can it reply?', 'Can we load less data?', 'Back to the race']
+const nextLabels = ['Can two bookings overlap?', 'What if the server crashes?', 'Was Maya refunded?', 'How fast can it reply?', 'Can we load less data?', 'Back to the race']
 function navigate() {
   stopRace()
   stopCrash()
@@ -295,7 +333,7 @@ function navigate() {
   $('next').querySelector('span').textContent = index === pages.length-1 ? '' : 'Next'
   $('next').querySelector('b').textContent = nextLabels[index]
   $('ci').href = 'https://github.com/Yash456k/NSK-Project-Public/actions/runs/' + (index === 0 ? '48993582663' : '48998747256')
-  $('ci').hidden = $('data').hidden = index === pages.length-1
+  $('ci').hidden = $('data').hidden = ['refund', 'calendar'].includes(pages[index].dataset.scene)
   $('data').hidden = $('data').hidden || index === 0
   document.title = 'NSK Arena · ' + nav[index].textContent
 }

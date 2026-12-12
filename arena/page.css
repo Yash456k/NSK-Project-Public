@@ -105,6 +105,18 @@ footer div { gap: 20px }
 #event { font-size: 21px; letter-spacing: -.035em }
 .screen .crashStory { padding-top: 0; border: 0 }
 #crashNote { margin-top: 7px; min-height: 4.7em; font-size: inherit }
+.ledger { display: grid; grid-template-columns: 1fr 13% 1fr; align-items: center; gap: 3%; padding-block: 12px 25px }
+.ledger div { display: grid; gap: 7px; text-align: center; border: 1px solid #363d35; padding: 22px 0; border-radius: 9px }
+.ledger strong { font-size: clamp(16px,1.9vw,25px); letter-spacing: -.045em }
+.ledger svg { width: 100%; color: var(--lime) }
+.ledger path { display: none }
+[data-state=send] .send,[data-state=lost] .lost,[data-state=back] .back,[data-state=match] .match { display: block }
+[data-state=lost] .lost,[data-state=lost] #clubState { color: var(--orange) }
+[data-state=match] #clubState,#refundScreen:not([data-state=send]) #providerState { color: var(--lime) }
+.tally { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim) }
+.tally b { color: var(--ink); margin-left: 4px; font-family: var(--mono) }
+.refundStory strong { font-size: 20px; letter-spacing: -.035em }
+#refundNote { margin-top: 6px; min-height: 4.7em; font-size: inherit }
 #grid { display: grid; grid-template-columns: repeat(16,1fr); gap: 7px; margin: 18px 0; max-width: 840px }
 #grid button { border-radius: 4px; font: 13px var(--mono); height: 34px; background: #242824; color: var(--ink) }
 #grid .success { background: #344828; color: var(--lime) }
@@ -154,6 +166,9 @@ select { background: #121511; font-size: 14px; color: var(--ink); padding: 9px; 
   .controls,.choices { margin-top: 16px }
 }
 @media (max-width: 480px) {
+  .tally { font-size: 11px }
+  .tally b { margin-left: 0 }
+  .refundStory strong { font-size: 17px }
   .screen { border-radius: 14px; padding: 15px }
   .screen figcaption { font-size: 13px }
   .scores span,.hours { font-size: 11px }
@@ -173,7 +188,7 @@ select { background: #121511; font-size: 14px; color: var(--ink); padding: 9px; 
 }
 @media (max-width: 359px) {
   .tag { font-size: 10px }
-  nav { font-size: 12px }
+  nav { font-size: 11px; gap: 4px }
   .screen { padding: 12px }
   .choices button { padding-inline: 12px }
   .steps button { font-size: 11px }

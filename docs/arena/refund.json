@@ -1,0 +1,9 @@
+{
+  "source": "isolated application test",
+  "provider": "simulated",
+  "refundRequests": 1,
+  "statusLookups": 1,
+  "refunds": 1,
+  "receipts": 1,
+  "replacementUnchanged": true
+}

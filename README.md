@@ -10,7 +10,7 @@
 
 ## One court, 500 players
 
-[NSK Arena](https://yash456k.github.io/NSK-Project-Public/) starts with one recorded race. Each dot is a simulated player asking for the same hour. Drag the slider to see which request won, then try changing the start time of a second booking. All five experiments run in your browser without contacting the live app.
+[NSK Arena](https://yash456k.github.io/NSK-Project-Public/) starts with one recorded race. Each dot is a simulated player asking for the same hour. Drag the slider to see which request won, then try changing the start time of a second booking. All six scenes play in your browser without contacting the live app.
 
 ## What if the server saves a booking and dies before replying?
 
@@ -19,6 +19,7 @@ I killed an HTTP worker after MongoDB committed a batch of 64 decisions. All 64 
 [Follow one hold through the crash](https://yash456k.github.io/NSK-Project-Public/#crash) or try another experiment.
 
 - [Break the booking rule](https://yash456k.github.io/NSK-Project-Public/#collision). A deliberately flawed implementation passed the single-slot race. With staggered starts it accepted 97 offers where only 49 could fit. The checker caught the overlap in every trial.
+- [Lose the refund reply](https://yash456k.github.io/NSK-Project-Public/#refund). I killed the booking API after a simulated provider accepted a refund. On restart, **one lookup recovered the result**. The API sent no second refund and the next player kept their slot.
 - [Compare four strategies](https://yash456k.github.io/NSK-Project-Public/#traffic). At 50 offers/s, a fixed batching timer cost about 2 ms. At 4,000 offers/s, adaptive batching kept p95 below 7.1 ms in both three-second trials. See the dropped offers too.
 - [Shrink the calendar](https://yash456k.github.io/NSK-Project-Public/#calendar). In an isolated test of the app backend with 10,000 synthetic past bookings, a proposed query change returned the same 48 visible slots with **99.5% less JSON**.
 
