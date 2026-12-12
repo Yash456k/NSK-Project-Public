@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "lab": "node lab/cli.js run",
+    "lab:verify": "node lab/cli.js verify"
   },
   "engines": {
     "node": ">=22"

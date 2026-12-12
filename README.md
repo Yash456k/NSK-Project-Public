@@ -1,24 +1,41 @@
 <div align="center">
 
-<a href="https://www.nashiksportsklub.com"><img src="docs/home.png" alt="The Nashik Sports Klub home page: &quot;Elevate Your Game Today.&quot; with buttons to book a court or explore features" width="100%"></a>
-
 <h1>Nashik Sports Klub</h1>
 
-<p>The booking site for a sports club in Nashik. Players book pickleball, cricket, and padel courts online, and the club's staff run walk-ins, courts, and customers from the same app.</p>
+<p>I built the <a href="https://www.nashiksportsklub.com">booking system</a> for three sports venues in Nashik. Walk-ins and online checkouts compete for the same seven courts. What happens when 500 players want the same hour?</p>
 
-[![React](https://img.shields.io/badge/React-19-20232A?style=flat-square&logo=react)](#built-with)
-[![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#built-with)
-[![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)](#built-with)
-[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)](#built-with)
-[![Booking tests](https://github.com/Yash456k/NSK-Project-Public/actions/workflows/inventory.yml/badge.svg)](https://github.com/Yash456k/NSK-Project-Public/actions/workflows/inventory.yml)
+<a href="docs/lab/README.md"><img src="docs/lab/scoreboard.svg" width="100%" alt="One million synthetic HTTP attempts across two designs. 240,000 accepted reservations, zero double bookings. Batching cut MongoDB reservation commands by 82 percent in the overlapping workload."></a>
 
-**[Run the 500-player test](#run-the-500-player-test)** · [Read the tests](tests/inventory.test.js) · [See the original checkout test](#two-people-one-slot)
+**[Explore the experiment](docs/lab/README.md)** · **[Get the replay file](docs/lab/replay.html)** · **[Inspect the run](https://github.com/Yash456k/NSK-Project-Public/actions/runs/48993582663)**
 
 </div>
 
-<br>
+## The last slot
 
-[nashiksportsklub.com](https://www.nashiksportsklub.com) is live and takes real bookings for the club's three venues: four pickleball courts, two cricket turfs, and a padel court. The code lives in a private repository because it runs a paying business, so this page shows what it does and how the interesting parts work.
+I built a separate, runnable reservation engine to test one idea. Can three independent Node.js workers send fewer commands to MongoDB without ever promising the same court to two players?
+
+Each worker starts a 2 ms timer for requests on the same court and day. It sends the group early if 64 offers arrive. Identical ranges share one decision inside the group. MongoDB applies each group in one atomic update. A player asking for two consecutive slots gets both or neither. Every rejection has to identify an occupied slot in the requested range.
+
+In the **overlapping workload**, each design accepted 19,600 of 200,000 attempts. Batching used **82% fewer MongoDB reservation commands** and reduced p95 response time from 115.1 to **58.1 ms**. Most responses were conflicts, so I also measured successful reservations separately. Their p95 fell from 79.4 to **53.3 ms**. In a separate workload where every request fit, both designs accepted all 100,000 attempts apiece.
+
+I also killed a worker after its write committed but before the client received a reply. Retrying through another worker recovered the original reservation. A competing request still lost. The [verifier](lab/audit.js) checks the receipts against MongoDB and has [tests that plant a double booking](tests/lab.test.js).
+
+The million attempts ran in **2,000 bursts of 500** across two designs on one GitHub runner. This measures a synthetic inventory model over loopback HTTP. The live site uses a separate private backend. These numbers do not estimate production traffic or payment throughput.
+
+```sh
+# Node.js 22, no account or database credentials needed
+npm ci --ignore-scripts
+npm run lab             # 6,000 attempts and both worker failures
+npm run lab -- million  # full paired experiment
+```
+
+Open `out/smoke/replay.html` or `out/million/replay.html` to replay the first burst of each workload. The [method and evidence](docs/lab/README.md) explain how to verify every response offline.
+
+## The live product
+
+Players book four pickleball courts, two cricket turfs and a padel court. The club handles online reservations, walk-ins, payments and staff access from the same app.
+
+<a href="https://www.nashiksportsklub.com"><img src="docs/home.png" alt="The Nashik Sports Klub home page: &quot;Elevate Your Game Today.&quot; with buttons to book a court or explore features" width="100%"></a>
 
 ## Booking a court
 
@@ -38,9 +55,9 @@ The screenshots come from a local copy running on made-up customers, so no real 
 
 The hard part of a booking site is the last open slot. When a player checks out, the server opens a MongoDB transaction, checks that nothing overlaps the chosen slots, and places a hold on each one before creating the payment order. A hold lasts three minutes, and a scheduled Agenda job clears it if the payment never finishes. A unique index on court and start time also stops two holds on the same slot inside the database itself, and each player can only have one checkout in progress at a time.
 
-In an earlier local checkout test, 500 simulated players tried for the same slot. One booking went through, 472 requests returned `409 Conflict`, and about 27 timed out. A timeout leaves the client uncertain about the result. That’s why the public experiment below checks the saved record as well as the response.
+I also ran the private checkout controller locally for **20 rounds of 500 contenders** against disposable MongoDB. Each round returned one success and 499 conflicts, with one saved hold, one simulated payment order and one scheduled expiry. This check called the application controller directly with payment and scheduler doubles. It is separate from the public HTTP benchmark.
 
-<img width="1412" height="744" alt="Load test results: 500 concurrent booking attempts on one slot, with one success, 472 conflicts and about 27 timeouts" src="https://github.com/user-attachments/assets/c0bc6ed0-deea-42ec-bc57-882c974d7e65" />
+An [older local checkout run](https://github.com/user-attachments/assets/c0bc6ed0-deea-42ec-bc57-882c974d7e65) had roughly 27 timeouts among 500 attempts. That uncertainty is why the newer checks compare client responses with the saved state. The workloads differ, so the two runs are not a speed comparison.
 
 ## Run the 500-player test
 
@@ -65,7 +82,7 @@ The first run downloads MongoDB 7.0.24. Tests start a disposable, single-node re
 | Replacement booking | An old payment or timer cannot change the new player’s hold. |
 | Confirmation and expiry together | In each of 20 races, one transition wins and the saved state agrees with it. |
 
-[GitHub Actions](https://github.com/Yash456k/NSK-Project-Public/actions/workflows/inventory.yml) runs all seven checks on pushes and pull requests. The experiment measures fixed-slot inventory rules. It does not exercise the private HTTP routes, variable-length overlaps, the payment provider or production capacity.
+[GitHub Actions](https://github.com/Yash456k/NSK-Project-Public/actions/workflows/inventory.yml) runs these seven checks, the verifier tests and the small HTTP workload on pushes and pull requests. The experiment measures fixed-slot inventory rules. It does not exercise the private HTTP routes, variable-length overlaps, the payment provider or production capacity.
 
 ## Built with
 
