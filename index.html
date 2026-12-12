@@ -4,317 +4,576 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Replay a worker crash, expose a double booking and compare four booking algorithms with synthetic data from Nashik Sports Klub's concurrency lab.">
-<title>NSK Arena · The last court</title>
+<meta name="description" content="Watch 500 players race for one court. Explore how the Nashik Sports Klub booking lab handles competing requests, crashes and heavy traffic.">
+<title>NSK Arena · Booking stress tests</title>
 <link rel="icon" href="data:,">
-<style>
-:root{color-scheme:dark;--ink:#f4f4eb;--dim:#a4a8a0;--faint:#797e77;--line:#282d28;--green:#c0fb5c;--orange:#ff8c63;--mono:ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace}
-*{box-sizing:border-box}
-body{margin:0;background:#000;color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
-main,header,footer{width:min(1140px,91%);margin:auto}
-header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{height:92px;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:900;letter-spacing:-1.3px}
-.brand svg{color:var(--green);width:43px;transform:skew(-13deg)}
-.brand span{color:var(--green);font-weight:400}
-a{color:inherit;text-decoration:none}
-a:hover{text-decoration:underline;text-underline-offset:4px}
-.links{display:flex;gap:24px;align-items:center;font-size:14px}
-.links i{color:var(--green);font-style:normal}
-button,select{cursor:pointer;background:none;color:inherit;font:inherit;border:0;padding:0}
-button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:4px}
-button:disabled{cursor:default}
-[hidden]{display:none!important}
-nav{display:flex;gap:32px;margin:27px 0 0;color:var(--dim);font-size:15px}
-nav button{padding:9px 0 10px;border-bottom:2px solid transparent}
-nav [aria-pressed=true]{color:var(--ink);border-color:var(--green)}
-nav button:hover,.steps button:hover{color:var(--ink)}
-small,.tag,.steps b,.meter strong{font:12px/1.45 var(--mono);letter-spacing:.07em;text-transform:uppercase}
-.tag{color:var(--green);display:flex;align-items:center;gap:10px}
-.tag:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}
-.scene{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:64px 0 60px;align-items:center}
-h1,h2,p{margin:0}
-h1,h2{font-size:clamp(50px,5.5vw,79px);line-height:1.02;letter-spacing:-.069em;margin:19px 0 23px;font-weight:700}
-em{display:block;color:var(--green);font:italic 1.01em/.99 Georgia,'Times New Roman',serif;letter-spacing:-.058em}
-p{color:var(--dim);max-width:48ch;font-size:17px;line-height:1.6}
-p strong{color:var(--ink);font-weight:500}
-.cta{display:inline-flex;gap:16px;align-items:center;justify-content:center;margin-top:27px;background:var(--green);color:#101403;padding:14px 22px;border-radius:30px;font-size:16px;font-weight:700;letter-spacing:-.025em}
-.cta:hover{background:#dbff97}
-.cta svg{width:16px;height:16px}
-.steps{display:flex;gap:17px;margin-top:30px}
-.steps button{border-top:2px solid var(--line);text-align:left;padding-top:10px;color:var(--dim);flex:1;font-size:14px}
-.steps b{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
-.steps [aria-pressed=true]{color:var(--green);border-color:currentColor}
-.steps [aria-pressed=true] b{color:inherit}
-figure{margin:0;min-width:0}
-.screen{background:#0b0d0b;border:1px solid #2a3029;border-radius:18px;padding:24px}
-small{color:var(--dim)}
-.screen .row strong{font:500 14px var(--mono)}
-#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;padding:22px 0}
-#grid button{height:34px;background:#30362e;border:1px solid #454c42;border-radius:5px;color:#bec6b8;font:13px var(--mono);transition:background .22s,color .22s,transform .22s}
-#grid button[data-kind=held]{background:#99cc47;border-color:#99cc47;color:#142307}
-#grid button[data-kind=confirmed]{background:#e5ffad;border-color:#e5ffad;color:#101900}
-#grid button[data-kind=protected]{background:#637f3e;border-color:#637f3e;color:white}
-#grid button[data-kind=stale]{background:#191d18;color:#868d81;border-color:#30352d}
-#grid.missing button{background:#2c160e;border-color:#63331d;color:var(--orange)}
-#grid.rebooking button{background:#181b18;border-color:#30352d;color:#81897c}
-#grid.rebooking button.replaced{background:var(--green);border-color:var(--green);color:#182400;font:bold 22px/1 Arial,sans-serif}
-#grid.recovered button{background:var(--green);color:#172207;border-color:var(--green)}
-#grid button:hover,#grid [aria-pressed=true]{outline:1px solid white;outline-offset:2px;transform:translateY(-1px)}
-#grid .divide{margin-top:6px}
-#caption{font:13px/1.5 var(--mono);color:var(--ink)}
-#stepNote{border-top:1px solid var(--line);padding-top:16px;margin-top:17px;min-height:62px;font-size:15px}
-.stats{border-block:1px solid var(--line);padding:28px 0;display:grid;grid-template-columns:repeat(3,1fr)}
-.stats>div+div{padding-left:12%;border-left:1px solid var(--line)}
-.stats strong{display:block;font-size:clamp(32px,3.8vw,52px);line-height:1.1;letter-spacing:-.06em;margin-bottom:6px}
-.stats span{display:block;font-size:14px;color:var(--dim)}
-.stats strong b{color:var(--green);font-weight:inherit}
-footer{padding:25px 0 36px;color:var(--dim);font-size:13px}
-footer .links{font-size:inherit}
-select{font-size:14px;border:1px solid #4b5148;border-radius:8px;padding:7px 10px;background:#111510}
-.controls{margin:24px 0 0;justify-content:flex-start;gap:16px}
-.controls label{display:grid;gap:6px;font-size:13px;color:var(--dim)}
-.controls select{color:var(--ink)}
-#bars{margin:16px 0}
-.meter{padding:13px 0;border-bottom:1px solid var(--line)}
-.meter b{font-size:15px}
-.meter strong{letter-spacing:0;text-transform:none;color:var(--green)}
-.track{background:#222720;margin:9px 0;height:7px;border-radius:2px;overflow:hidden}
-.track i{display:block;height:100%;background:var(--green)}
-.meter span{white-space:pre-line;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
-.warn strong,#flag{color:var(--orange)}
-.warn i{background:repeating-linear-gradient(115deg,#49271d 0 5px,var(--orange) 5px 8px)}
-.note{font-size:14px;color:var(--dim);margin-top:16px;line-height:1.5}
-.choices{display:flex;gap:8px;margin-top:24px}
-.choices button{padding:9px 15px;border:1px solid #494e47;border-radius:30px;font-size:14px}
-.choices [aria-pressed=true]{color:#111900;background:var(--green);border-color:var(--green)}
-#intervals{position:relative;margin:30px 0 16px;display:grid;gap:10px;background:repeating-linear-gradient(90deg,#30362f 0 1px,transparent 1px 33.333%);padding:16px 0}
-#intervals span{font:13px var(--mono);width:66.667%;text-align:center;padding:17px 0;background:var(--green);color:black;border-radius:6px}
-#intervals .clash{margin-left:33.333%;background:var(--orange)}
-#intervals .denied{background:#272c26;color:#e5e8e1}
-#flag{font-weight:700;margin:26px 0 6px;font-size:23px;letter-spacing:-.04em}
-#flag.good{color:var(--green)}
-#calendar .meter{padding:26px 0}
-#calendar .track{height:18px}
-#calendar .meter:first-child i{background:#90978a}
-@media(max-width:980px){
-  .scene{gap:4%} h1,h2{font-size:5.7vw} .screen{padding:18px} #grid{gap:6px} .steps{gap:8px}
+<style>:root {
+  color-scheme: dark;
+  --ink: #f5f5ec;
+  --dim: #adb2ab;
+  --line: #2a2e2a;
+  --lime: #c1fb5c;
+  --orange: #ff956c;
+  --mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }
-@media(max-width:790px){
-  header{height:72px} .scene{grid-template-columns:1fr;gap:34px;padding:38px 0} h1,h2{font-size:clamp(43px,10.7vw,68px);margin:16px 0 18px}
-  main,header,footer{width:min(570px,91%)} nav{margin-top:16px;justify-content:space-between;gap:6px}
-  .stats{gap:12px;padding:20px 0}.stats>div+div{padding-left:10%}.stats span{font-size:12px}.stats strong{font-size:clamp(21px,5.9vw,36px)}
-  .links{gap:16px;font-size:13px}.brand{font-size:18px;gap:8px}.brand svg{width:33px}
-  .steps{margin-top:24px}.steps button{font-size:13px}p{font-size:16px}
+* { box-sizing: border-box }
+body { margin: 0; background: #000; color: var(--ink); font: 16px/1.5 Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased }
+main,header,footer { width: min(1150px,91%); margin: auto }
+header,footer,.row,.pager,.scrub,footer div,nav,.steps,.choices,.controls,.verdict { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+header { border-bottom: 1px solid var(--line); height: 85px }
+a { color: inherit; text-decoration: none }
+a:hover,summary:hover { color: var(--lime) }
+button,select,input { cursor: pointer; color: inherit; background: transparent; padding: 0; border: 0; font: inherit }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px }
+[hidden] { display: none !important }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 900; letter-spacing: -1px }
+.brand svg { color: var(--lime); width: 42px; transform: skew(-13deg); margin-right: 4px }
+.brand span { font-weight: normal; color: var(--lime) }
+nav { gap: clamp(20px,3vw,42px); color: var(--dim); height: 100%; font-size: 15px }
+nav a { display: flex; align-items: center; height: 100%; border-block: 2px solid transparent }
+nav a[aria-current] { color: var(--ink); border-bottom-color: var(--lime) }
+#method { color: var(--dim); font-size: 14px }
+#method:hover { color: var(--lime) }
+section { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); grid-template-areas: "intro visual" "more more"; gap: 38px 6%; align-items: center; padding-top: clamp(36px,5vw,71px) }
+.intro { grid-area: intro }
+h2,p,figure { margin: 0 }
+h2 { font-size: clamp(46px,5.7vw,78px); line-height: 1.04; letter-spacing: -.067em; margin: 20px 0 24px }
+em { display: block; font: italic 1.04em/1.01 Georgia,'Times New Roman',serif; letter-spacing: -.053em; color: var(--lime) }
+[data-scene=race] h2 { font-size: clamp(58px,7vw,91px) }
+p,figcaption { font-size: 17px; color: var(--dim); line-height: 1.55 }
+.intro p { max-width: 44ch }
+strong { color: var(--ink) }
+.fine,figcaption,details p { font-size: 14px }
+.fine { margin-top: 16px; max-width: 45ch }
+small,.tag,.live,.scrub output,.pager a span { font: 12px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim) }
+.tag,.live { color: var(--lime) }
+.tag::before,.live::before,.scores span::before { content: ''; width: 7px; height: 7px; display: inline-block; vertical-align: 1px; background: currentColor; margin-right: 9px; border-radius: 50% }
+.live::before { margin-right: 6px }
+.play { display: inline-flex; align-items: center; gap: 14px; background: var(--lime); border-radius: 50px; color: #0c1403; font-size: 16px; padding: 14px 24px; margin-top: 26px; letter-spacing: -.02em }
+.play:hover { background: #dcffa2 }
+.play span { font: bold 15px/1 var(--mono); width: 16px; letter-spacing: -.14em }
+.screen { grid-area: visual; min-width: 0; padding: clamp(18px,2.1vw,30px); background: #0a0c0a; border: 1px solid #2c302b; border-radius: 20px }
+.screen figcaption { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); min-height: 4.3em }
+.court { position: relative; display: grid; place-items: center; margin: 15px 3%; padding: 12px; aspect-ratio: 2.85; isolation: isolate; background: repeating-linear-gradient(90deg, #19381f 0 12.5%,#1d3e23 12.5% 25%); border-radius: 5px }
+.court svg { position: absolute; inset: 9px; width: calc(100% - 18px); height: calc(100% - 18px); z-index: -1; stroke: #b2d8a2; stroke-width: 1.6; fill: none }
+.owner { padding: 8px 18px; font-weight: bold; border-radius: 5px; background: #0b130e; color: var(--ink); letter-spacing: -.02em; box-shadow: 0 2px 6px #0004 }
+.taken .owner { background: var(--lime); color: #0b130e }
+.crowd { display: grid; grid-template-columns: repeat(50,1fr); gap: clamp(2px,.305vw,4px); margin-block: 18px }
+.crowd i { aspect-ratio: 1; background: #535951; border-radius: 100% }
+.crowd i.active { background: #e6e9df }
+.crowd i.lost { background: var(--orange) }
+.crowd i.won { background: var(--lime); box-shadow: 0 0 0 1px #0a0c0a,0 0 0 2px var(--lime); transform: scale(1.4) }
+.scores { display: flex; gap: 6px; justify-content: space-around; text-align: center; padding-block: 3px }
+.scores b { display: block; font-size: 30px; letter-spacing: -.05em; font-variant-numeric: tabular-nums; line-height: 1.1 }
+.scores span { color: var(--dim); font-size: 13px }
+.scores span::before { margin-right: 6px }
+#won,#won + span::before { color: var(--lime) }
+#lost,#lost + span::before { color: var(--orange) }
+.scrub { margin-top: 16px }
+.scrub input { margin: 0; width: 100%; accent-color: var(--lime); min-width: 0; height: 26px }
+.scrub output { white-space: nowrap; text-transform: none; min-width: 61px; text-align: right }
+.screen .raceCaption { margin-top: 10px; padding-top: 12px; min-height: 4em }
+#raceNext { display: block; margin-top: 8px; width: fit-content; color: var(--lime); font-weight: bold }
+#raceNext:hover { text-decoration: underline }
+details { grid-area: more; padding: 19px 0; border-block: 1px solid var(--line); color: var(--dim); font-size: 15px }
+summary { color: var(--ink); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 20px; letter-spacing: -.01em }
+summary::-webkit-details-marker { display: none }
+summary::after { content: '+'; color: var(--lime); font: 24px/1 var(--mono) }
+details[open] summary::after { content: '−' }
+details p { max-width: 86ch; margin-top: 12px }
+details a { display: inline-block; margin-top: 12px; color: var(--lime) }
+.pager { padding-block: 21px }
+.progress { display: flex; gap: 4px; margin-top: 7px }
+.progress i { height: 3px; width: 21px; background: var(--line) }
+.progress i.here { background: var(--lime) }
+.pager a { display: flex; align-items: center; gap: 13px }
+.pager a i { color: var(--lime); font: normal 22px/1 Arial }
+footer { border-top: 1px solid var(--line); padding: 20px 0 32px; color: var(--dim); font-size: 13px; flex-wrap: wrap }
+footer div { gap: 20px }
+.choices,.controls { flex-wrap: wrap; justify-content: flex-start; margin-top: 26px; gap: 10px }
+.choices button { border: 1px solid #4d554c; padding: 9px 16px; border-radius: 32px; font-size: 14px }
+.choices [aria-pressed=true] { border-color: var(--lime); background: var(--lime); color: #0c1403 }
+.choices button:hover,.steps button:hover { border-color: var(--lime) }
+.hours { display: flex; justify-content: space-between; font: 12px var(--mono); color: var(--dim); margin-top: 32px }
+#lanes { margin-top: 12px; display: grid; grid-template-columns: repeat(4,1fr); gap: 14px 0; padding: 16px 0; background: repeating-linear-gradient(90deg,#363d35 0 1px,transparent 1px 25%); border-right: 1px solid #363d35 }
+#lanes span { grid-column: 1/span 2; grid-row: 1; text-align: center; background: var(--lime); color: #0a170b; border-radius: 5px; font-weight: bold; padding: 14px 0; font-size: 14px }
+#lanes #second { grid-column: 2/span 2; grid-row: 2; background: #b2d9ff }
+#lanes #shared { grid-column: 2; grid-row: 1/3; pointer-events: none; background: repeating-linear-gradient(115deg,#370e001f 0 4px,transparent 4px 8px); border-inline: 2px solid #e76d3f }
+.verdict { margin-top: 22px }
+.verdict div { flex: 1 }
+.verdict strong { display: block; font-size: 18px; letter-spacing: -.04em; margin-top: 4px }
+.good { color: var(--lime) !important }
+.warn { color: var(--orange) !important }
+.steps { gap: 8px; margin: 22px 0 }
+.steps button { padding: 10px 0; flex: 1; border-top: 2px solid #3d433b; text-align: left; font-size: 14px; color: var(--dim) }
+.steps [aria-pressed=true] { border-color: var(--lime); color: var(--lime) }
+#holder { margin: 0 0 22px }
+#holder.outage { background: #3a241c }
+#holder.outage svg { stroke: var(--orange) }
+#event { font-size: 21px; letter-spacing: -.035em }
+.screen .crashStory { padding-top: 0; border: 0 }
+#crashNote { margin-top: 7px; min-height: 4.7em; font-size: inherit }
+#grid { display: grid; grid-template-columns: repeat(16,1fr); gap: 7px; margin: 18px 0; max-width: 840px }
+#grid button { border-radius: 4px; font: 13px var(--mono); height: 34px; background: #242824; color: var(--ink) }
+#grid .success { background: #344828; color: var(--lime) }
+#grid [aria-pressed=true] { color: #0c1403; background: var(--lime) }
+#caption { color: var(--ink) }
+.controls label { display: grid; gap: 6px; font-size: 13px; color: var(--dim) }
+select { background: #121511; font-size: 14px; color: var(--ink); padding: 9px; border: 1px solid #444d42; border-radius: 8px }
+#bars { margin-top: 10px }
+.meter { padding-top: 14px }
+.meter strong { font: bold 14px var(--mono); color: var(--lime) }
+.meter.warn strong { color: inherit }
+.meter b { font-size: 15px }
+.meter span { display: block; font-size: 13px; color: var(--dim); margin-top: 5px; white-space: pre-line }
+.track { background: #232823; margin: 8px 0 6px; height: 7px; border-radius: 3px; overflow: hidden }
+.track i { display: block; height: 100%; background: var(--lime) }
+.warn .track i { background: var(--orange) }
+#samples .meter { padding-block: 24px }
+#samples .meter:first-child i { background: #969d91 }
+#samples .track { height: 17px }
+@media (max-width: 970px) {
+  section { gap: 30px 4% }
+  .screen { padding: 17px }
+  nav { gap: 18px; font-size: 14px }
+  #grid { grid-template-columns: repeat(8,1fr) }
+  .steps button { font-size: 12px }
 }
-@media(max-width:480px){
-  header .source{display:none}nav{font-size:13px}.screen{padding:16px} #grid{gap:5px} #grid button{height:30px}
-  .tag,small{font-size:10px} .screen .row strong{font-size:12px}.steps button{font-size:12px}.cta{margin-top:20px}
-  footer .links{gap:12px}.meter b{font-size:14px}.controls{gap:10px}select{font-size:13px}
+@media (max-width: 790px) {
+  main,header,footer { width: min(580px,91%) }
+  header { flex-wrap: wrap; height: auto; padding-top: 18px; gap: 8px }
+  .brand { font-size: 19px }
+  .brand svg { width: 33px }
+  nav { width: 100%; height: 44px; order: 3; gap: 6px; font-size: 13px }
+  #method { font-size: 13px }
+  section { grid-template-columns: 1fr; grid-template-areas: "intro" "visual" "more"; gap: 22px; padding-top: 28px }
+  h2,[data-scene=race] h2 { font-size: clamp(46px,11vw,65px); margin: 12px 0 14px }
+  .intro p { max-width: none }
+  p { font-size: 16px }
+  .fine { margin-top: 10px; font-size: 13px }
+  .play { padding: 12px 20px; margin-top: 18px }
+  .tag,small,.live { font-size: 11px }
+  .crowd { gap: clamp(2px,.7vw,4px); margin-block: 12px }
+  .scores b { font-size: 25px }
+  .pager a { font-size: 14px; gap: 8px }
+  .pager a span { display: none }
+  .progress i { width: 15px }
+  .pager small { font-size: 10px }
+  .controls,.choices { margin-top: 16px }
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width: 480px) {
+  .screen { border-radius: 14px; padding: 15px }
+  .screen figcaption { font-size: 13px }
+  .scores span,.hours { font-size: 11px }
+  .scores span::before { width: 6px; height: 6px; margin-right: 4px }
+  .owner { padding: 6px 12px; font-size: 14px }
+  .meter b,.meter strong,#lanes span { font-size: 13px }
+  .verdict strong { font-size: 16px }
+  .verdict small,.live { font-size: 10px }
+  .controls { gap: 8px }
+  select { padding: 9px 4px; font-size: 13px }
+  .court { margin: 10px 0 }
+  .row { gap: 6px; flex-wrap: wrap }
+  .fine { line-height: 1.4 }
+  .scrub { margin-top: 10px }
+  .play { font-size: 15px }
+  .pager a { text-align: right; max-width: 65% }
+}
+@media (max-width: 359px) {
+  .tag { font-size: 10px }
+  nav { font-size: 12px }
+  .screen { padding: 12px }
+  .choices button { padding-inline: 12px }
+  .steps button { font-size: 11px }
+  .steps { gap: 4px }
+  .verdict small { font-size: 9px }
+  .controls label { font-size: 12px }
+  .meter span { font-size: 12px }
+}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">
+  <a class="brand" href="#race" aria-label="NSK Arena home">
     <svg viewBox="0 0 48 30" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
       <path d="M2 2H46V28H2ZM2 7H46M2 23H46M24 2V28M11 7V23M37 7V23M11 15H37"/>
     </svg>
     NSK <span>Arena</span>
-  </div>
-  <div class="links"><a id="race" href="../lab/replay.html">500-player race <i>↗</i></a><a class="source" href="https://github.com/Yash456k/NSK-Project-Public">GitHub <i>↗</i></a></div>
+  </a>
+  <nav aria-label="Booking experiments">
+    <a href="#race" aria-current="page">The race</a>
+    <a href="#collision">Overlap</a>
+    <a href="#crash">Crash</a>
+    <a href="#traffic">Traffic</a>
+    <a href="#calendar">Calendar</a>
+  </nav>
+  <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/93a2ae17de2b631b9def549ef3a528cae16024da/docs/arena">How it works ↗</a>
 </header>
 <main>
-<nav aria-label="Experiments">
-  <button aria-controls="crash" aria-pressed="true">Worker crash</button>
-  <button aria-controls="collision" aria-pressed="false">Double booking</button>
-  <button aria-controls="traffic" aria-pressed="false">Traffic</button>
-  <button aria-controls="calendar" aria-pressed="false">Calendar</button>
-</nav>
-<section id="crash" class="scene">
-  <div>
-    <div class="tag">Recorded replay · Synthetic bookings</div>
-    <h1>Kill the worker.<em>Keep the booking.</em></h1>
-    <p>MongoDB saved a batch of <strong id="nLost"></strong> decisions. Then the HTTP worker died before a single player got a reply. What happens when they all try again?</p>
-    <button id="play" class="cta">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1L15 8L3 15Z" fill="currentColor"/></svg>
-      <span>Replay crash</span>
-    </button>
-    <div class="steps" aria-label="Replay steps">
-      <button aria-pressed="true"><b>01</b>Commit</button>
-      <button aria-pressed="false"><b>02</b>Crash</button>
-      <button aria-pressed="false"><b>03</b>Rebook</button>
-      <button aria-pressed="false"><b>04</b>Retry</button>
+<h1 class="sr">Nashik Sports Klub booking experiments</h1>
+<section data-scene="race" aria-labelledby="raceTitle">
+  <div class="intro">
+    <div class="tag">Nashik Sports Klub · Booking lab</div>
+    <h2 id="raceTitle">500 players.<em>One court.</em></h2>
+    <p>Everyone wants the same hour. Can the booking system give it to <strong>exactly one player</strong> and tell the other 499 it’s taken?</p>
+    <button class="play" id="racePlay"><span aria-hidden="true">▶</span> <b>Start the race</b></button>
+    <p class="fine">A slowed-down recording of a test with simulated players. No real courts are booked.</p>
+  </div>
+  <figure class="screen" id="stadium">
+    <div class="row"><small>Court 01 · 6–7 pm</small><span class="live" id="raceState">Ready</span></div>
+    <div class="crowd" id="topSeats" aria-hidden="true"></div>
+    <div class="court" id="raceCourt">
+      <svg viewBox="0 0 500 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 2H498V168H2ZM2 23H498M2 147H498M102 23V147M398 23V147M102 85H398"/>
+        <path stroke-dasharray="3 4" d="M250 0V170"/>
+      </svg>
+      <div class="owner" id="raceOwner">Court available</div>
     </div>
+    <div class="crowd" id="bottomSeats" aria-hidden="true"></div>
+    <div class="scores" aria-label="Each dot represents one simulated player">
+      <div><b id="waiting">500</b><span>Waiting</span></div>
+      <div><b id="won">0</b><span>Got the slot</span></div>
+      <div><b id="lost">0</b><span>Told it’s taken</span></div>
+    </div>
+    <div class="scrub"><input id="seek" type="range" min="0" step="1" value="0" aria-label="Move through the recorded race"><output for="seek" id="elapsed"></output></div>
+    <figcaption class="raceCaption">
+      <span id="raceNote" aria-live="polite"></span>
+      <a id="raceNext" href="#collision" hidden>Try two overlapping bookings →</a>
+    </figcaption>
+  </figure>
+  <details>
+    <summary>Where did the 500 requests come from?</summary>
+    <p>This is one burst from the million-request lab. The dots follow the order the client sent the requests. Each one changes color when a reply arrives. The clock uses the actual response times. Court names and hours illustrate the test.</p>
+    <p>Three server processes compete to reserve the hour. The database checks and claims both half hours in a single update. The first request sent can still lose if another worker reaches the database first.</p>
+    <a id="comparison" href="../lab/replay.html">Compare individual and grouped writes ↗</a>
+  </details>
+</section>
+<section data-scene="collision" hidden aria-labelledby="collisionTitle">
+  <div class="intro">
+    <div class="tag">Two players · One court</div>
+    <h2 id="collisionTitle">Where’s the<em>overlap?</em></h2>
+    <p>Maya booked 6–7 pm. Pick a start time for Dev’s hour and see why checking the start time alone can sell the same court twice.</p>
+    <div class="choices" id="times" role="group" aria-label="Dev’s start time">
+      <button>6 pm</button><button aria-pressed="true">6:30 pm</button><button>7 pm</button>
+    </div>
+    <p class="fine">Try 7 pm to see two bookings fit back to back.</p>
   </div>
   <figure class="screen">
-    <div class="row"><small>One tile per receipt</small><strong id="phase"></strong></div>
-    <div id="grid" aria-label="Inspect receipts in commit order"></div>
-    <figcaption id="caption" aria-live="polite"></figcaption>
-    <p id="stepNote" aria-live="polite"></p>
-  </figure>
-</section>
-<section id="collision" class="scene" hidden>
-  <div>
-    <div class="tag">Negative control · 3 seeds</div>
-    <h2>Two starts.<em>One court.</em></h2>
-    <p>I deliberately allowed any booking with a unique start time. A race for a single hour looks fine. Move one player by 30 minutes and see what the checker catches.</p>
-    <div class="choices" id="cases"><button aria-pressed="false">Same start</button><button aria-pressed="true">Overlapping</button></div>
-  </div>
-  <figure class="screen">
-    <small>Illustrative pair · Half-hour units</small>
-    <div id="intervals"><span>18:00 – 19:00</span><span id="second"></span></div>
-    <div class="row"><small>18:00</small><small>18:30</small><small>19:00</small><small>19:30</small></div>
-    <div id="flag"></div>
-    <figcaption id="result" class="note" aria-live="polite"></figcaption>
-  </figure>
-</section>
-<section id="traffic" class="scene" hidden>
-  <div>
-    <div class="tag">Fixed inventory · Loopback HTTP</div>
-    <h2>Turn up<em>the traffic.</em></h2>
-    <p>Send requests on a clock, even when earlier ones are waiting. Compare four strategies over three seconds. At 500 in flight, the client drops new offers.</p>
-    <div class="row controls">
-      <label>Offered per second<select id="rate"></select></label>
-      <label>Trial<select id="trial"><option value="0">01</option><option value="1">02</option></select></label>
-      <label>Measure<select id="metric"><option value="offeredP95Ms">Offered p95</option><option value="winnerP95Ms">Winner p95</option><option value="commands">DB commands</option></select></label>
+    <div class="row"><small>Court 01</small><span class="live" id="overlap"></span></div>
+    <div class="hours"><span>6 pm</span><span>6:30</span><span>7 pm</span><span>7:30</span><span>8 pm</span></div>
+    <div id="lanes">
+      <span>Maya · 6–7</span><span id="second"></span><i id="shared"></i>
     </div>
-    <p id="hint" class="note"></p>
+    <div class="verdict" aria-live="polite">
+      <div><small>Check only the start</small><strong id="badRule"></strong></div>
+      <div><small>Check the full hour</small><strong id="goodRule"></strong></div>
+    </div>
+    <figcaption id="collisionNote"></figcaption>
+  </figure>
+  <details>
+    <summary>How did we check that the tests catch a double booking?</summary>
+    <p id="controlProof"></p>
+    <p>The timeline above is an illustration of the rule. The test ran against a separate, deliberately broken implementation with synthetic requests.</p>
+  </details>
+</section>
+<section data-scene="crash" hidden aria-labelledby="crashTitle">
+  <div class="intro">
+    <div class="tag">A separate test · Lost replies</div>
+    <h2 id="crashTitle">No reply.<em>Whose court?</em></h2>
+    <p>Maya gets a three-minute hold. The server crashes before it can tell her. Dev takes the slot after it expires. Can Maya’s retry accidentally take it back?</p>
+    <button id="crashPlay" class="play"><span aria-hidden="true">▶</span> <b>Play the crash</b></button>
+    <p class="fine">Follow one hold from a batch of 64 saved decisions. The names are illustrative.</p>
+  </div>
+  <figure class="screen" id="crashScreen">
+    <div class="row"><small id="phase"></small><span class="live" id="replyState"></span></div>
+    <div class="steps" role="group" aria-label="Inspect a moment">
+      <button>1. Hold</button><button>2. Crash</button><button>3. Rebook</button><button>4. Retry</button>
+    </div>
+    <div class="court" id="holder">
+      <svg viewBox="0 0 500 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 2H498V168H2ZM2 23H498M2 147H498M102 23V147M398 23V147M102 85H398"/>
+        <path stroke-dasharray="3 4" d="M250 0V170"/>
+      </svg>
+      <div class="owner" id="holderName"></div>
+    </div>
+    <figcaption class="crashStory" aria-live="polite">
+      <strong id="event"></strong>
+      <p id="crashNote"></p>
+    </figcaption>
+  </figure>
+  <details>
+    <summary>Inspect all 64 saved decisions</summary>
+    <p id="recoveryProof"></p>
+    <p>Select any receipt to see its original result. A match means the retry got the same answer, including refusals. An expired hold stays expired.</p>
+    <div id="grid" role="group" aria-label="Receipts in commit order"></div>
+    <p id="caption" aria-live="polite"></p>
+  </details>
+</section>
+<section data-scene="traffic" hidden aria-labelledby="trafficTitle">
+  <div class="intro">
+    <div class="tag">Four strategies · One host</div>
+    <h2 id="trafficTitle">How fast<em>can it reply?</em></h2>
+    <p>Choose how many requests arrive each second. Each method faces the same three-second rush. Look for quick replies <strong>and zero drops</strong>.</p>
+    <div class="controls">
+      <label>Requests / sec<select id="rate"></select></label>
+      <label>Trial<select id="trial"><option value="0">1 of 2</option><option value="1">2 of 2</option></select></label>
+      <label>Compare<select id="metric"><option value="offeredP95Ms">Reply time</option><option value="winnerP95Ms">Winners only</option><option value="commands">Database calls</option></select></label>
+    </div>
+    <p class="fine" id="hint"></p>
   </div>
   <figure class="screen">
     <div class="row"><small id="metricLabel"></small><small id="attempts"></small></div>
-    <div id="bars" aria-live="polite"></div>
-    <figcaption class="note">Direct sends one update per offer. Filtered reads after a write miss. Fixed groups requests on a 2 ms timer. Adaptive skips that timer on an idle court.</figcaption>
+    <div id="bars"></div>
+    <figcaption id="takeaway" aria-live="polite"></figcaption>
   </figure>
+  <details>
+    <summary>What are the four methods and what counts as a drop?</summary>
+    <p><strong>Direct</strong> sends one database update per request. <strong>Filtered</strong> tries a conditional update and reads the blocking reservation if it fails. <strong>Fixed batch</strong> groups requests for the same court on a 2 ms timer. <strong>Adaptive</strong> skips that timer on an idle court.</p>
+    <p>At 500 outstanding requests the test client drops new arrivals. Reply time starts at the scheduled send and includes replies that say the slot is taken. Drops rank last. If the 95th percentile falls on a drop, there’s no time to plot.</p>
+    <p>These are short tests on one machine with no payments or network round trips to other hosts. They measure the lab’s fixed inventory model. Production capacity is unknown.</p>
+  </details>
 </section>
-<section id="calendar" class="scene" hidden>
-  <div>
-    <div class="tag">NSK app · Isolated backend test</div>
-    <h2 id="reduction"></h2>
+<section data-scene="calendar" hidden aria-labelledby="calendarTitle">
+  <div class="intro">
+    <div class="tag">Private app · Local test</div>
+    <h2 id="calendarTitle">Same slots.<em id="reduction"></em></h2>
     <p id="calText"></p>
-    <div class="choices" id="compare"><button aria-pressed="true">JSON bytes</button><button aria-pressed="false">Median time</button></div>
+    <div class="choices" id="compare" role="group" aria-label="Compare calendar measurements"><button aria-pressed="true">Response size</button><button>Server time</button></div>
+    <p class="fine">This proposed change is under review. The live booking app hasn’t been changed by this experiment.</p>
   </div>
   <figure class="screen">
-    <small>Guest calendar · Synthetic data</small>
+    <div class="row"><small>Guest calendar</small><small id="calMetric"></small></div>
     <div id="samples"></div>
-    <figcaption class="note">Ten alternating samples per path, including JSON serialization. Local controller timings exclude browser and network costs. The application change is under review.</figcaption>
-    <p class="note"><strong>Separate private app test.</strong> The public CI recording and verifier cover only the lab. These calendar measurements require the private backend.</p>
+    <figcaption id="calNote" aria-live="polite"></figcaption>
   </figure>
+  <details>
+    <summary>How was the app measured?</summary>
+    <p>On a disposable database, a guest requested a court calendar with 10,000 synthetic past bookings, 48 active entries, one cancellation and one later reservation outside the window. Ten alternating samples per query include JSON serialization. They exclude the network and browser.</p>
+    <p>The controller test requires the private application. The public verifier and traffic recordings cover the separate lab experiments. Only the aggregate calendar measurements are included here.</p>
+  </details>
 </section>
-<div class="stats">
-  <div><strong id="opCount"></strong><span>Hold lifecycle operations checked</span></div>
-  <div><strong id="recovered"></strong><span>Lost replies recovered by retry</span></div>
-  <div><strong id="rivals"></strong><span>Rivals blocked after rebooking</span></div>
+<div class="pager">
+  <div><small id="position"></small><div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <a id="next" href="#collision"><span>Next</span> <b></b> <i>→</i></a>
 </div>
 </main>
 <footer>
-  <div>One host · Three HTTP workers · Synthetic load · No live traffic</div>
-  <div class="links">
-    <a href="https://github.com/Yash456k/NSK-Project-Public/actions/runs/48998747256">CI run ↗</a>
-    <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/f5c857fc9eabce3f770466a2e7169909bd227e69/docs/arena">Method ↗</a>
-    <a id="data" href="records.ndjson.gz" download>Raw run ↓</a>
-  </div>
+  <span>NSK Arena · Recorded tests with synthetic data</span>
+  <div><a id="ci" href="https://github.com/Yash456k/NSK-Project-Public/actions/runs/48998747256">Test run ↗</a>
+  <a id="data" href="records.ndjson.gz" download>Arena log ↓</a>
+  <a href="https://github.com/Yash456k/NSK-Project-Public">GitHub ↗</a></div>
 </footer>
-<noscript>Enable JavaScript to inspect the recorded results. The method and raw data are linked above.</noscript>
+<noscript>Enable JavaScript to play the recorded tests or follow the GitHub link to read the results.</noscript>
 <script>
-const {summary, availability, rebooking} = {"summary":{"profile":"full","node":"v22.23.5","cpus":4,"started":"2026-12-12T16:38:32.871Z","controls":[{"scenario":"rush","seed":456,"accepted":1,"caught":false},{"scenario":"mixed","seed":456,"accepted":97,"caught":true},{"scenario":"rush","seed":457,"accepted":1,"caught":false},{"scenario":"mixed","seed":457,"accepted":97,"caught":true},{"scenario":"rush","seed":458,"accepted":1,"caught":false},{"scenario":"mixed","seed":458,"accepted":97,"caught":true}],"loads":[{"rate":50,"mode":"direct","trial":0,"seconds":3,"offered":150,"shed":0,"wins":41,"conflicts":109,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":4.639862999996694,"winnerP95Ms":5.114765999998781,"sendDelayP95Ms":1.5916849999994156,"offeredP95Ms":4.639862999996694,"receivedPerSecond":50,"clean":true,"elapsedMs":2982.0914549999943},{"rate":50,"mode":"filtered","trial":0,"seconds":3,"offered":150,"shed":0,"wins":41,"conflicts":109,"commands":{"writes":150,"reads":109,"retries":0},"p95Ms":4.614916999998968,"winnerP95Ms":4.8984029999992345,"sendDelayP95Ms":2.108314999997674,"offeredP95Ms":4.614916999998968,"receivedPerSecond":50,"clean":true,"elapsedMs":2982.7178090000016},{"rate":50,"mode":"batch","trial":0,"seconds":3,"offered":150,"shed":0,"wins":41,"conflicts":109,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":6.305971000001591,"winnerP95Ms":6.712770000005548,"sendDelayP95Ms":1.5814790000003995,"offeredP95Ms":6.305971000001591,"receivedPerSecond":50,"clean":true,"elapsedMs":2984.4295150000034},{"rate":50,"mode":"adaptive","trial":0,"seconds":3,"offered":150,"shed":0,"wins":41,"conflicts":109,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":4.181107000003976,"winnerP95Ms":4.59392900000239,"sendDelayP95Ms":1.6877090000052704,"offeredP95Ms":4.181107000003976,"receivedPerSecond":50,"clean":true,"elapsedMs":2983.0154600000023},{"rate":50,"mode":"adaptive","trial":1,"seconds":3,"offered":150,"shed":0,"wins":44,"conflicts":106,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":4.202782000000298,"winnerP95Ms":4.9635290000005625,"sendDelayP95Ms":2.0858120000048075,"offeredP95Ms":4.202782000000298,"receivedPerSecond":50,"clean":true,"elapsedMs":2982.2911840000015},{"rate":50,"mode":"batch","trial":1,"seconds":3,"offered":150,"shed":0,"wins":44,"conflicts":106,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":6.214323999993212,"winnerP95Ms":6.612746999999217,"sendDelayP95Ms":1.6550639999986743,"offeredP95Ms":6.214323999993212,"receivedPerSecond":50,"clean":true,"elapsedMs":2985.2521930000003},{"rate":50,"mode":"filtered","trial":1,"seconds":3,"offered":150,"shed":0,"wins":44,"conflicts":106,"commands":{"writes":150,"reads":106,"retries":0},"p95Ms":4.975767999996606,"winnerP95Ms":5.081511999997019,"sendDelayP95Ms":2.1242119999951683,"offeredP95Ms":4.975767999996606,"receivedPerSecond":50,"clean":true,"elapsedMs":2982.506140999998},{"rate":50,"mode":"direct","trial":1,"seconds":3,"offered":150,"shed":0,"wins":44,"conflicts":106,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":4.318454000000202,"winnerP95Ms":4.6076909999974305,"sendDelayP95Ms":1.7268610000028275,"offeredP95Ms":4.318454000000202,"receivedPerSecond":50,"clean":true,"elapsedMs":2983.4490369999985},{"rate":250,"mode":"direct","trial":0,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":3.3195029999988037,"winnerP95Ms":4.726089999996475,"sendDelayP95Ms":2.025612999997975,"offeredP95Ms":3.3195029999988037,"receivedPerSecond":250,"clean":true,"elapsedMs":2999.3343019999957},{"rate":250,"mode":"filtered","trial":0,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":654,"retries":0},"p95Ms":3.4114579999950365,"winnerP95Ms":3.7631940000064787,"sendDelayP95Ms":1.0715179999970132,"offeredP95Ms":3.4114579999950365,"receivedPerSecond":250,"clean":true,"elapsedMs":2998.031551999993},{"rate":250,"mode":"batch","trial":0,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":5.234807000000728,"winnerP95Ms":5.990770000003977,"sendDelayP95Ms":1.4495710000046529,"offeredP95Ms":5.234807000000728,"receivedPerSecond":249.9307903318856,"clean":true,"elapsedMs":3000.8307459999924},{"rate":250,"mode":"adaptive","trial":0,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":3.239041000008001,"winnerP95Ms":4.437233000004198,"sendDelayP95Ms":1.9124200000078417,"offeredP95Ms":3.239041000008001,"receivedPerSecond":250,"clean":true,"elapsedMs":2997.366855},{"rate":250,"mode":"adaptive","trial":1,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":3.554705999995349,"winnerP95Ms":4.898056999998516,"sendDelayP95Ms":2.005102999988594,"offeredP95Ms":3.554705999995349,"receivedPerSecond":250,"clean":true,"elapsedMs":2997.252422999998},{"rate":250,"mode":"batch","trial":1,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":5.718838000000687,"winnerP95Ms":6.497103000001516,"sendDelayP95Ms":1.6671789999963949,"offeredP95Ms":5.718838000000687,"receivedPerSecond":249.97748627765316,"clean":true,"elapsedMs":3000.2701890000026},{"rate":250,"mode":"filtered","trial":1,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":654,"retries":0},"p95Ms":3.7219769999937853,"winnerP95Ms":4.893860999989556,"sendDelayP95Ms":1.935765000001993,"offeredP95Ms":3.7219769999937853,"receivedPerSecond":250,"clean":true,"elapsedMs":2999.636826999995},{"rate":250,"mode":"direct","trial":1,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":3.353397999992012,"winnerP95Ms":4.848751999990782,"sendDelayP95Ms":1.9443929999979446,"offeredP95Ms":3.353397999992012,"receivedPerSecond":250,"clean":true,"elapsedMs":2998.801529999997},{"rate":500,"mode":"direct","trial":0,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":2.901878000004217,"winnerP95Ms":3.905161999995471,"sendDelayP95Ms":1.0641489999979967,"offeredP95Ms":2.901878000004217,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.3814249999996},{"rate":500,"mode":"filtered","trial":0,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":1353,"retries":0},"p95Ms":3.7954140000074403,"winnerP95Ms":4.265185000011115,"sendDelayP95Ms":1.2643650000100024,"offeredP95Ms":3.7954140000074403,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.867231000011},{"rate":500,"mode":"batch","trial":0,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":5.796192000008887,"winnerP95Ms":7.240334000001894,"sendDelayP95Ms":1.3868119999970077,"offeredP95Ms":5.796192000008887,"receivedPerSecond":499.7893994092631,"clean":true,"elapsedMs":3001.264135999998},{"rate":500,"mode":"adaptive","trial":0,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":2.469295000002603,"winnerP95Ms":4.191193999999086,"sendDelayP95Ms":1.059636000005412,"offeredP95Ms":2.469295000002603,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.8847060000116},{"rate":500,"mode":"adaptive","trial":1,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":2.7862440000026254,"winnerP95Ms":3.231297000005725,"sendDelayP95Ms":1.0368620000081137,"offeredP95Ms":2.7862440000026254,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.1894260000117},{"rate":500,"mode":"batch","trial":1,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":4.9999989999923855,"winnerP95Ms":6.1145160000014585,"sendDelayP95Ms":1.2243860000016866,"offeredP95Ms":4.9999989999923855,"receivedPerSecond":499.830403045774,"clean":true,"elapsedMs":3001.0179269999935},{"rate":500,"mode":"filtered","trial":1,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":1353,"retries":0},"p95Ms":3.7664010000007693,"winnerP95Ms":4.501684999995632,"sendDelayP95Ms":1.2914679999958025,"offeredP95Ms":3.7664010000007693,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.4592679999914},{"rate":500,"mode":"direct","trial":1,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":3.236976999993203,"winnerP95Ms":3.875527999989572,"sendDelayP95Ms":1.1265759999951115,"offeredP95Ms":3.236976999993203,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.552901999996},{"rate":1000,"mode":"direct","trial":0,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":3000,"reads":0,"retries":0},"p95Ms":3.3766690000047674,"winnerP95Ms":4.035685000009835,"sendDelayP95Ms":1.5469110000121873,"offeredP95Ms":3.3766690000047674,"receivedPerSecond":999.7253631128058,"clean":true,"elapsedMs":3000.8241370000032},{"rate":1000,"mode":"filtered","trial":0,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":3000,"reads":2706,"retries":0},"p95Ms":3.202720000001136,"winnerP95Ms":3.558913000000757,"sendDelayP95Ms":1.1040590000047814,"offeredP95Ms":3.202720000001136,"receivedPerSecond":999.6309126091314,"clean":true,"elapsedMs":3001.107671000005},{"rate":1000,"mode":"batch","trial":0,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":2902,"reads":0,"retries":0},"p95Ms":6.0508759999938775,"winnerP95Ms":6.518007999999099,"sendDelayP95Ms":1.4270419999957085,"offeredP95Ms":6.0508759999938775,"receivedPerSecond":999.1877419661153,"clean":true,"elapsedMs":3002.4387549999956},{"rate":1000,"mode":"adaptive","trial":0,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":2998,"reads":0,"retries":0},"p95Ms":3.543445999996038,"winnerP95Ms":4.349596999993082,"sendDelayP95Ms":1.3513530000054743,"offeredP95Ms":3.543445999996038,"receivedPerSecond":999.8097045525824,"clean":true,"elapsedMs":3000.570995000002},{"rate":1000,"mode":"adaptive","trial":1,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":2999,"reads":0,"retries":0},"p95Ms":3.456794000012451,"winnerP95Ms":4.2947300000087125,"sendDelayP95Ms":1.1522010000044247,"offeredP95Ms":3.456794000012451,"receivedPerSecond":1000,"clean":true,"elapsedMs":2999.945356000011},{"rate":1000,"mode":"batch","trial":1,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":2928,"reads":0,"retries":0},"p95Ms":5.3297180000081426,"winnerP95Ms":6.402948999995715,"sendDelayP95Ms":1.2253940000082366,"offeredP95Ms":5.3297180000081426,"receivedPerSecond":998.9108485443069,"clean":true,"elapsedMs":3003.2710170000064},{"rate":1000,"mode":"filtered","trial":1,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":3000,"reads":2706,"retries":0},"p95Ms":3.1997059999994235,"winnerP95Ms":3.657532999990508,"sendDelayP95Ms":1.2537429999938468,"offeredP95Ms":3.1997059999994235,"receivedPerSecond":999.7792773958898,"clean":true,"elapsedMs":3000.662314000001},{"rate":1000,"mode":"direct","trial":1,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":3000,"reads":0,"retries":0},"p95Ms":3.890176999993855,"winnerP95Ms":5.181042999989586,"sendDelayP95Ms":1.4598950000072364,"offeredP95Ms":3.890176999993855,"receivedPerSecond":999.9735983637306,"clean":true,"elapsedMs":3000.0792070000025},{"rate":2000,"mode":"direct","trial":0,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":6000,"reads":0,"retries":0},"p95Ms":3.2777829999977257,"winnerP95Ms":4.222096999990754,"sendDelayP95Ms":1.6595739999902435,"offeredP95Ms":3.2777829999977257,"receivedPerSecond":1999.2462248622542,"clean":true,"elapsedMs":3001.1310890000022},{"rate":2000,"mode":"filtered","trial":0,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":6000,"reads":5412,"retries":0},"p95Ms":6.429860999982338,"winnerP95Ms":4.078146999992896,"sendDelayP95Ms":1.2793989999918267,"offeredP95Ms":6.429860999982338,"receivedPerSecond":1998.9642087097611,"clean":true,"elapsedMs":3001.5544919999957},{"rate":2000,"mode":"batch","trial":0,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":4861,"reads":0,"retries":0},"p95Ms":5.5163420000171755,"winnerP95Ms":6.055712000001222,"sendDelayP95Ms":1.5759670000115875,"offeredP95Ms":5.5163420000171755,"receivedPerSecond":1998.311970591803,"clean":true,"elapsedMs":3002.5341830000107},{"rate":2000,"mode":"adaptive","trial":0,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":5881,"reads":0,"retries":0},"p95Ms":3.7465789999987464,"winnerP95Ms":3.9821649999939837,"sendDelayP95Ms":1.7533410000032745,"offeredP95Ms":3.7465789999987464,"receivedPerSecond":1999.2046830570073,"clean":true,"elapsedMs":3001.1934499999916},{"rate":2000,"mode":"adaptive","trial":1,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":5913,"reads":0,"retries":0},"p95Ms":3.3856619999860413,"winnerP95Ms":3.8655669999716338,"sendDelayP95Ms":1.7246929999964777,"offeredP95Ms":3.3856619999860413,"receivedPerSecond":1999.2473859872266,"clean":true,"elapsedMs":3001.1293459999724},{"rate":2000,"mode":"batch","trial":1,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":4823,"reads":0,"retries":0},"p95Ms":6.399257999990368,"winnerP95Ms":8.502845999988494,"sendDelayP95Ms":1.6290640000079293,"offeredP95Ms":6.399257999990368,"receivedPerSecond":1998.2524769204588,"clean":true,"elapsedMs":3002.623576999991},{"rate":2000,"mode":"filtered","trial":1,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":6000,"reads":5412,"retries":0},"p95Ms":6.518783999985317,"winnerP95Ms":5.169540999981109,"sendDelayP95Ms":1.3086649999895599,"offeredP95Ms":6.518783999985317,"receivedPerSecond":1999.177978665139,"clean":true,"elapsedMs":3001.233538999979},{"rate":2000,"mode":"direct","trial":1,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":6000,"reads":0,"retries":0},"p95Ms":3.4050869999919087,"winnerP95Ms":4.358956999989459,"sendDelayP95Ms":1.7342589999898337,"offeredP95Ms":3.4050869999919087,"receivedPerSecond":1999.0525084162464,"clean":true,"elapsedMs":3001.421910999983},{"rate":4000,"mode":"direct","trial":0,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":12000,"reads":0,"retries":0},"p95Ms":22.508895000006305,"winnerP95Ms":20.968296999984886,"sendDelayP95Ms":4.506078999984311,"offeredP95Ms":22.508895000006305,"receivedPerSecond":3997.832143537504,"clean":true,"elapsedMs":3001.626774000004},{"rate":4000,"mode":"filtered","trial":0,"seconds":3,"offered":12000,"shed":3667,"wins":1168,"conflicts":7165,"commands":{"writes":8333,"reads":7165,"retries":0},"p95Ms":310.4459499999939,"winnerP95Ms":179.85996499998146,"sendDelayP95Ms":34.027076999977,"offeredP95Ms":null,"receivedPerSecond":2661.8698373063844,"clean":false,"elapsedMs":3130.506188999978},{"rate":4000,"mode":"batch","trial":0,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":7749,"reads":0,"retries":0},"p95Ms":7.754594999976689,"winnerP95Ms":8.753781999985222,"sendDelayP95Ms":1.5209239999821875,"offeredP95Ms":7.754594999976689,"receivedPerSecond":3994.636176974042,"clean":true,"elapsedMs":3004.028268999973},{"rate":4000,"mode":"adaptive","trial":0,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":9631,"reads":0,"retries":0},"p95Ms":7.026639999996405,"winnerP95Ms":6.801788000011584,"sendDelayP95Ms":1.6072489999933168,"offeredP95Ms":7.026639999996405,"receivedPerSecond":3998.111317534972,"clean":true,"elapsedMs":3001.417180999997},{"rate":4000,"mode":"adaptive","trial":1,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":9877,"reads":0,"retries":0},"p95Ms":6.144223000010243,"winnerP95Ms":6.746085000020685,"sendDelayP95Ms":1.397781000006944,"offeredP95Ms":6.144223000010243,"receivedPerSecond":3998.0244721596496,"clean":true,"elapsedMs":3001.482378000015},{"rate":4000,"mode":"batch","trial":1,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":7769,"reads":0,"retries":0},"p95Ms":7.355749999987893,"winnerP95Ms":8.291792000003625,"sendDelayP95Ms":1.5851850000035483,"offeredP95Ms":7.355749999987893,"receivedPerSecond":3993.9708281136554,"clean":true,"elapsedMs":3004.528704999975},{"rate":4000,"mode":"filtered","trial":1,"seconds":3,"offered":12000,"shed":3350,"wins":1173,"conflicts":7477,"commands":{"writes":8650,"reads":7477,"retries":0},"p95Ms":314.4111800000246,"winnerP95Ms":171.74457800001255,"sendDelayP95Ms":21.58130700001493,"offeredP95Ms":null,"receivedPerSecond":2747.9861469297484,"clean":false,"elapsedMs":3147.7596820000035},{"rate":4000,"mode":"direct","trial":1,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":12000,"reads":0,"retries":0},"p95Ms":8.335276999976486,"winnerP95Ms":8.615363999997498,"sendDelayP95Ms":2.0600719999929424,"offeredP95Ms":8.335276999976486,"receivedPerSecond":3997.9671536413853,"clean":true,"elapsedMs":3001.525410000002}],"crash":{"lost":64,"recovered":64,"rivals":16,"outcomes":["held","held","held","confirmed","protected","held","conflict","stale","stale","held","conflict","stale","stale","held","conflict","stale","stale","held","conflict","stale","stale","conflict","conflict","stale","stale","conflict","held","confirmed","protected","conflict","held","confirmed","protected","conflict","held","confirmed","protected","conflict","held","confirmed","protected","conflict","conflict","stale","stale","conflict","conflict","stale","stale","conflict","conflict","stale","stale","conflict","conflict","stale","stale","conflict","conflict","stale","stale","conflict","conflict","stale"]},"leases":{"boards":1000,"operations":100000,"counts":{"held":30212,"advanced":3000,"confirmed":3019,"cancelled":1820,"early":1002,"already_paid":1000,"late":1000,"expired":1000,"protected":2192,"stale":24967,"conflict":30788},"commands":{"writes":45578,"reads":45578,"retries":16223}},"finished":"2026-12-12T16:41:37.601Z"},"availability":{"history":10000,"results":48,"bytes":[824230,4066],"samplesMs":[[677.9,730.99,676.55,698.26,649.07,663.72,639.88,683.72,633.02,782.6],[16.98,21.52,8.58,4.85,9.19,5.9,7.33,5.12,5.12,3.86]]},"rebooking":[{"op":{"board":5000,"id":0,"kind":"hold","first":0,"units":2},"receipt":{"revision":1,"index":0,"outcome":"held"}},{"op":{"board":5000,"id":64,"kind":"tick","time":180000},"receipt":{"revision":2,"index":0,"outcome":"advanced"}},{"op":{"board":5000,"id":65,"kind":"hold","first":0,"units":2},"receipt":{"revision":3,"index":0,"outcome":"held"}}]}
+const {summary, availability, rebooking, race} = {"summary":{"profile":"full","node":"v22.23.5","cpus":4,"started":"2026-12-12T16:38:32.871Z","controls":[{"scenario":"rush","seed":456,"accepted":1,"caught":false},{"scenario":"mixed","seed":456,"accepted":97,"caught":true},{"scenario":"rush","seed":457,"accepted":1,"caught":false},{"scenario":"mixed","seed":457,"accepted":97,"caught":true},{"scenario":"rush","seed":458,"accepted":1,"caught":false},{"scenario":"mixed","seed":458,"accepted":97,"caught":true}],"loads":[{"rate":50,"mode":"direct","trial":0,"seconds":3,"offered":150,"shed":0,"wins":41,"conflicts":109,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":4.639862999996694,"winnerP95Ms":5.114765999998781,"sendDelayP95Ms":1.5916849999994156,"offeredP95Ms":4.639862999996694,"receivedPerSecond":50,"clean":true,"elapsedMs":2982.0914549999943},{"rate":50,"mode":"filtered","trial":0,"seconds":3,"offered":150,"shed":0,"wins":41,"conflicts":109,"commands":{"writes":150,"reads":109,"retries":0},"p95Ms":4.614916999998968,"winnerP95Ms":4.8984029999992345,"sendDelayP95Ms":2.108314999997674,"offeredP95Ms":4.614916999998968,"receivedPerSecond":50,"clean":true,"elapsedMs":2982.7178090000016},{"rate":50,"mode":"batch","trial":0,"seconds":3,"offered":150,"shed":0,"wins":41,"conflicts":109,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":6.305971000001591,"winnerP95Ms":6.712770000005548,"sendDelayP95Ms":1.5814790000003995,"offeredP95Ms":6.305971000001591,"receivedPerSecond":50,"clean":true,"elapsedMs":2984.4295150000034},{"rate":50,"mode":"adaptive","trial":0,"seconds":3,"offered":150,"shed":0,"wins":41,"conflicts":109,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":4.181107000003976,"winnerP95Ms":4.59392900000239,"sendDelayP95Ms":1.6877090000052704,"offeredP95Ms":4.181107000003976,"receivedPerSecond":50,"clean":true,"elapsedMs":2983.0154600000023},{"rate":50,"mode":"adaptive","trial":1,"seconds":3,"offered":150,"shed":0,"wins":44,"conflicts":106,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":4.202782000000298,"winnerP95Ms":4.9635290000005625,"sendDelayP95Ms":2.0858120000048075,"offeredP95Ms":4.202782000000298,"receivedPerSecond":50,"clean":true,"elapsedMs":2982.2911840000015},{"rate":50,"mode":"batch","trial":1,"seconds":3,"offered":150,"shed":0,"wins":44,"conflicts":106,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":6.214323999993212,"winnerP95Ms":6.612746999999217,"sendDelayP95Ms":1.6550639999986743,"offeredP95Ms":6.214323999993212,"receivedPerSecond":50,"clean":true,"elapsedMs":2985.2521930000003},{"rate":50,"mode":"filtered","trial":1,"seconds":3,"offered":150,"shed":0,"wins":44,"conflicts":106,"commands":{"writes":150,"reads":106,"retries":0},"p95Ms":4.975767999996606,"winnerP95Ms":5.081511999997019,"sendDelayP95Ms":2.1242119999951683,"offeredP95Ms":4.975767999996606,"receivedPerSecond":50,"clean":true,"elapsedMs":2982.506140999998},{"rate":50,"mode":"direct","trial":1,"seconds":3,"offered":150,"shed":0,"wins":44,"conflicts":106,"commands":{"writes":150,"reads":0,"retries":0},"p95Ms":4.318454000000202,"winnerP95Ms":4.6076909999974305,"sendDelayP95Ms":1.7268610000028275,"offeredP95Ms":4.318454000000202,"receivedPerSecond":50,"clean":true,"elapsedMs":2983.4490369999985},{"rate":250,"mode":"direct","trial":0,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":3.3195029999988037,"winnerP95Ms":4.726089999996475,"sendDelayP95Ms":2.025612999997975,"offeredP95Ms":3.3195029999988037,"receivedPerSecond":250,"clean":true,"elapsedMs":2999.3343019999957},{"rate":250,"mode":"filtered","trial":0,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":654,"retries":0},"p95Ms":3.4114579999950365,"winnerP95Ms":3.7631940000064787,"sendDelayP95Ms":1.0715179999970132,"offeredP95Ms":3.4114579999950365,"receivedPerSecond":250,"clean":true,"elapsedMs":2998.031551999993},{"rate":250,"mode":"batch","trial":0,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":5.234807000000728,"winnerP95Ms":5.990770000003977,"sendDelayP95Ms":1.4495710000046529,"offeredP95Ms":5.234807000000728,"receivedPerSecond":249.9307903318856,"clean":true,"elapsedMs":3000.8307459999924},{"rate":250,"mode":"adaptive","trial":0,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":3.239041000008001,"winnerP95Ms":4.437233000004198,"sendDelayP95Ms":1.9124200000078417,"offeredP95Ms":3.239041000008001,"receivedPerSecond":250,"clean":true,"elapsedMs":2997.366855},{"rate":250,"mode":"adaptive","trial":1,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":3.554705999995349,"winnerP95Ms":4.898056999998516,"sendDelayP95Ms":2.005102999988594,"offeredP95Ms":3.554705999995349,"receivedPerSecond":250,"clean":true,"elapsedMs":2997.252422999998},{"rate":250,"mode":"batch","trial":1,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":5.718838000000687,"winnerP95Ms":6.497103000001516,"sendDelayP95Ms":1.6671789999963949,"offeredP95Ms":5.718838000000687,"receivedPerSecond":249.97748627765316,"clean":true,"elapsedMs":3000.2701890000026},{"rate":250,"mode":"filtered","trial":1,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":654,"retries":0},"p95Ms":3.7219769999937853,"winnerP95Ms":4.893860999989556,"sendDelayP95Ms":1.935765000001993,"offeredP95Ms":3.7219769999937853,"receivedPerSecond":250,"clean":true,"elapsedMs":2999.636826999995},{"rate":250,"mode":"direct","trial":1,"seconds":3,"offered":750,"shed":0,"wins":96,"conflicts":654,"commands":{"writes":750,"reads":0,"retries":0},"p95Ms":3.353397999992012,"winnerP95Ms":4.848751999990782,"sendDelayP95Ms":1.9443929999979446,"offeredP95Ms":3.353397999992012,"receivedPerSecond":250,"clean":true,"elapsedMs":2998.801529999997},{"rate":500,"mode":"direct","trial":0,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":2.901878000004217,"winnerP95Ms":3.905161999995471,"sendDelayP95Ms":1.0641489999979967,"offeredP95Ms":2.901878000004217,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.3814249999996},{"rate":500,"mode":"filtered","trial":0,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":1353,"retries":0},"p95Ms":3.7954140000074403,"winnerP95Ms":4.265185000011115,"sendDelayP95Ms":1.2643650000100024,"offeredP95Ms":3.7954140000074403,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.867231000011},{"rate":500,"mode":"batch","trial":0,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":5.796192000008887,"winnerP95Ms":7.240334000001894,"sendDelayP95Ms":1.3868119999970077,"offeredP95Ms":5.796192000008887,"receivedPerSecond":499.7893994092631,"clean":true,"elapsedMs":3001.264135999998},{"rate":500,"mode":"adaptive","trial":0,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":2.469295000002603,"winnerP95Ms":4.191193999999086,"sendDelayP95Ms":1.059636000005412,"offeredP95Ms":2.469295000002603,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.8847060000116},{"rate":500,"mode":"adaptive","trial":1,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":2.7862440000026254,"winnerP95Ms":3.231297000005725,"sendDelayP95Ms":1.0368620000081137,"offeredP95Ms":2.7862440000026254,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.1894260000117},{"rate":500,"mode":"batch","trial":1,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":4.9999989999923855,"winnerP95Ms":6.1145160000014585,"sendDelayP95Ms":1.2243860000016866,"offeredP95Ms":4.9999989999923855,"receivedPerSecond":499.830403045774,"clean":true,"elapsedMs":3001.0179269999935},{"rate":500,"mode":"filtered","trial":1,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":1353,"retries":0},"p95Ms":3.7664010000007693,"winnerP95Ms":4.501684999995632,"sendDelayP95Ms":1.2914679999958025,"offeredP95Ms":3.7664010000007693,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.4592679999914},{"rate":500,"mode":"direct","trial":1,"seconds":3,"offered":1500,"shed":0,"wins":147,"conflicts":1353,"commands":{"writes":1500,"reads":0,"retries":0},"p95Ms":3.236976999993203,"winnerP95Ms":3.875527999989572,"sendDelayP95Ms":1.1265759999951115,"offeredP95Ms":3.236976999993203,"receivedPerSecond":500,"clean":true,"elapsedMs":2999.552901999996},{"rate":1000,"mode":"direct","trial":0,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":3000,"reads":0,"retries":0},"p95Ms":3.3766690000047674,"winnerP95Ms":4.035685000009835,"sendDelayP95Ms":1.5469110000121873,"offeredP95Ms":3.3766690000047674,"receivedPerSecond":999.7253631128058,"clean":true,"elapsedMs":3000.8241370000032},{"rate":1000,"mode":"filtered","trial":0,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":3000,"reads":2706,"retries":0},"p95Ms":3.202720000001136,"winnerP95Ms":3.558913000000757,"sendDelayP95Ms":1.1040590000047814,"offeredP95Ms":3.202720000001136,"receivedPerSecond":999.6309126091314,"clean":true,"elapsedMs":3001.107671000005},{"rate":1000,"mode":"batch","trial":0,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":2902,"reads":0,"retries":0},"p95Ms":6.0508759999938775,"winnerP95Ms":6.518007999999099,"sendDelayP95Ms":1.4270419999957085,"offeredP95Ms":6.0508759999938775,"receivedPerSecond":999.1877419661153,"clean":true,"elapsedMs":3002.4387549999956},{"rate":1000,"mode":"adaptive","trial":0,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":2998,"reads":0,"retries":0},"p95Ms":3.543445999996038,"winnerP95Ms":4.349596999993082,"sendDelayP95Ms":1.3513530000054743,"offeredP95Ms":3.543445999996038,"receivedPerSecond":999.8097045525824,"clean":true,"elapsedMs":3000.570995000002},{"rate":1000,"mode":"adaptive","trial":1,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":2999,"reads":0,"retries":0},"p95Ms":3.456794000012451,"winnerP95Ms":4.2947300000087125,"sendDelayP95Ms":1.1522010000044247,"offeredP95Ms":3.456794000012451,"receivedPerSecond":1000,"clean":true,"elapsedMs":2999.945356000011},{"rate":1000,"mode":"batch","trial":1,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":2928,"reads":0,"retries":0},"p95Ms":5.3297180000081426,"winnerP95Ms":6.402948999995715,"sendDelayP95Ms":1.2253940000082366,"offeredP95Ms":5.3297180000081426,"receivedPerSecond":998.9108485443069,"clean":true,"elapsedMs":3003.2710170000064},{"rate":1000,"mode":"filtered","trial":1,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":3000,"reads":2706,"retries":0},"p95Ms":3.1997059999994235,"winnerP95Ms":3.657532999990508,"sendDelayP95Ms":1.2537429999938468,"offeredP95Ms":3.1997059999994235,"receivedPerSecond":999.7792773958898,"clean":true,"elapsedMs":3000.662314000001},{"rate":1000,"mode":"direct","trial":1,"seconds":3,"offered":3000,"shed":0,"wins":294,"conflicts":2706,"commands":{"writes":3000,"reads":0,"retries":0},"p95Ms":3.890176999993855,"winnerP95Ms":5.181042999989586,"sendDelayP95Ms":1.4598950000072364,"offeredP95Ms":3.890176999993855,"receivedPerSecond":999.9735983637306,"clean":true,"elapsedMs":3000.0792070000025},{"rate":2000,"mode":"direct","trial":0,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":6000,"reads":0,"retries":0},"p95Ms":3.2777829999977257,"winnerP95Ms":4.222096999990754,"sendDelayP95Ms":1.6595739999902435,"offeredP95Ms":3.2777829999977257,"receivedPerSecond":1999.2462248622542,"clean":true,"elapsedMs":3001.1310890000022},{"rate":2000,"mode":"filtered","trial":0,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":6000,"reads":5412,"retries":0},"p95Ms":6.429860999982338,"winnerP95Ms":4.078146999992896,"sendDelayP95Ms":1.2793989999918267,"offeredP95Ms":6.429860999982338,"receivedPerSecond":1998.9642087097611,"clean":true,"elapsedMs":3001.5544919999957},{"rate":2000,"mode":"batch","trial":0,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":4861,"reads":0,"retries":0},"p95Ms":5.5163420000171755,"winnerP95Ms":6.055712000001222,"sendDelayP95Ms":1.5759670000115875,"offeredP95Ms":5.5163420000171755,"receivedPerSecond":1998.311970591803,"clean":true,"elapsedMs":3002.5341830000107},{"rate":2000,"mode":"adaptive","trial":0,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":5881,"reads":0,"retries":0},"p95Ms":3.7465789999987464,"winnerP95Ms":3.9821649999939837,"sendDelayP95Ms":1.7533410000032745,"offeredP95Ms":3.7465789999987464,"receivedPerSecond":1999.2046830570073,"clean":true,"elapsedMs":3001.1934499999916},{"rate":2000,"mode":"adaptive","trial":1,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":5913,"reads":0,"retries":0},"p95Ms":3.3856619999860413,"winnerP95Ms":3.8655669999716338,"sendDelayP95Ms":1.7246929999964777,"offeredP95Ms":3.3856619999860413,"receivedPerSecond":1999.2473859872266,"clean":true,"elapsedMs":3001.1293459999724},{"rate":2000,"mode":"batch","trial":1,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":4823,"reads":0,"retries":0},"p95Ms":6.399257999990368,"winnerP95Ms":8.502845999988494,"sendDelayP95Ms":1.6290640000079293,"offeredP95Ms":6.399257999990368,"receivedPerSecond":1998.2524769204588,"clean":true,"elapsedMs":3002.623576999991},{"rate":2000,"mode":"filtered","trial":1,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":6000,"reads":5412,"retries":0},"p95Ms":6.518783999985317,"winnerP95Ms":5.169540999981109,"sendDelayP95Ms":1.3086649999895599,"offeredP95Ms":6.518783999985317,"receivedPerSecond":1999.177978665139,"clean":true,"elapsedMs":3001.233538999979},{"rate":2000,"mode":"direct","trial":1,"seconds":3,"offered":6000,"shed":0,"wins":588,"conflicts":5412,"commands":{"writes":6000,"reads":0,"retries":0},"p95Ms":3.4050869999919087,"winnerP95Ms":4.358956999989459,"sendDelayP95Ms":1.7342589999898337,"offeredP95Ms":3.4050869999919087,"receivedPerSecond":1999.0525084162464,"clean":true,"elapsedMs":3001.421910999983},{"rate":4000,"mode":"direct","trial":0,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":12000,"reads":0,"retries":0},"p95Ms":22.508895000006305,"winnerP95Ms":20.968296999984886,"sendDelayP95Ms":4.506078999984311,"offeredP95Ms":22.508895000006305,"receivedPerSecond":3997.832143537504,"clean":true,"elapsedMs":3001.626774000004},{"rate":4000,"mode":"filtered","trial":0,"seconds":3,"offered":12000,"shed":3667,"wins":1168,"conflicts":7165,"commands":{"writes":8333,"reads":7165,"retries":0},"p95Ms":310.4459499999939,"winnerP95Ms":179.85996499998146,"sendDelayP95Ms":34.027076999977,"offeredP95Ms":null,"receivedPerSecond":2661.8698373063844,"clean":false,"elapsedMs":3130.506188999978},{"rate":4000,"mode":"batch","trial":0,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":7749,"reads":0,"retries":0},"p95Ms":7.754594999976689,"winnerP95Ms":8.753781999985222,"sendDelayP95Ms":1.5209239999821875,"offeredP95Ms":7.754594999976689,"receivedPerSecond":3994.636176974042,"clean":true,"elapsedMs":3004.028268999973},{"rate":4000,"mode":"adaptive","trial":0,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":9631,"reads":0,"retries":0},"p95Ms":7.026639999996405,"winnerP95Ms":6.801788000011584,"sendDelayP95Ms":1.6072489999933168,"offeredP95Ms":7.026639999996405,"receivedPerSecond":3998.111317534972,"clean":true,"elapsedMs":3001.417180999997},{"rate":4000,"mode":"adaptive","trial":1,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":9877,"reads":0,"retries":0},"p95Ms":6.144223000010243,"winnerP95Ms":6.746085000020685,"sendDelayP95Ms":1.397781000006944,"offeredP95Ms":6.144223000010243,"receivedPerSecond":3998.0244721596496,"clean":true,"elapsedMs":3001.482378000015},{"rate":4000,"mode":"batch","trial":1,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":7769,"reads":0,"retries":0},"p95Ms":7.355749999987893,"winnerP95Ms":8.291792000003625,"sendDelayP95Ms":1.5851850000035483,"offeredP95Ms":7.355749999987893,"receivedPerSecond":3993.9708281136554,"clean":true,"elapsedMs":3004.528704999975},{"rate":4000,"mode":"filtered","trial":1,"seconds":3,"offered":12000,"shed":3350,"wins":1173,"conflicts":7477,"commands":{"writes":8650,"reads":7477,"retries":0},"p95Ms":314.4111800000246,"winnerP95Ms":171.74457800001255,"sendDelayP95Ms":21.58130700001493,"offeredP95Ms":null,"receivedPerSecond":2747.9861469297484,"clean":false,"elapsedMs":3147.7596820000035},{"rate":4000,"mode":"direct","trial":1,"seconds":3,"offered":12000,"shed":0,"wins":1176,"conflicts":10824,"commands":{"writes":12000,"reads":0,"retries":0},"p95Ms":8.335276999976486,"winnerP95Ms":8.615363999997498,"sendDelayP95Ms":2.0600719999929424,"offeredP95Ms":8.335276999976486,"receivedPerSecond":3997.9671536413853,"clean":true,"elapsedMs":3001.525410000002}],"crash":{"lost":64,"recovered":64,"rivals":16,"outcomes":["held","held","held","confirmed","protected","held","conflict","stale","stale","held","conflict","stale","stale","held","conflict","stale","stale","held","conflict","stale","stale","conflict","conflict","stale","stale","conflict","held","confirmed","protected","conflict","held","confirmed","protected","conflict","held","confirmed","protected","conflict","held","confirmed","protected","conflict","conflict","stale","stale","conflict","conflict","stale","stale","conflict","conflict","stale","stale","conflict","conflict","stale","stale","conflict","conflict","stale","stale","conflict","conflict","stale"]},"leases":{"boards":1000,"operations":100000,"counts":{"held":30212,"advanced":3000,"confirmed":3019,"cancelled":1820,"early":1002,"already_paid":1000,"late":1000,"expired":1000,"protected":2192,"stale":24967,"conflict":30788},"commands":{"writes":45578,"reads":45578,"retries":16223}},"finished":"2026-12-12T16:41:37.601Z"},"availability":{"history":10000,"results":48,"bytes":[824230,4066],"samplesMs":[[677.9,730.99,676.55,698.26,649.07,663.72,639.88,683.72,633.02,782.6],[16.98,21.52,8.58,4.85,9.19,5.9,7.33,5.12,5.12,3.86]]},"rebooking":[{"op":{"board":5000,"id":0,"kind":"hold","first":0,"units":2},"receipt":{"revision":1,"index":0,"outcome":"held"}},{"op":{"board":5000,"id":64,"kind":"tick","time":180000},"receipt":{"revision":2,"index":0,"outcome":"advanced"}},{"op":{"board":5000,"id":65,"kind":"hold","first":0,"units":2},"receipt":{"revision":3,"index":0,"outcome":"held"}}],"race":[[2,52145,409],[153,54262,200],[229,51688,409],[283,52358,409],[328,54359,409],[371,51879,409],[413,52584,409],[501,54487,409],[560,52008,409],[604,52691,409],[644,54600,409],[684,52251,409],[723,52890,409],[796,54708,409],[837,52482,409],[877,53083,409],[914,54824,409],[953,52795,409],[991,53186,409],[1027,54932,409],[1063,52981,409],[1101,55967,409],[1138,55041,409],[1174,53349,409],[1210,56075,409],[1247,55151,409],[1284,53491,409],[1320,56201,409],[1369,55260,409],[1405,53608,409],[1468,56311,409],[1520,55367,409],[1560,53734,409],[1599,56418,409],[1635,55520,409],[1672,53841,409],[1709,56563,409],[1745,55633,409],[1782,53945,409],[1821,56662,409],[1893,55739,409],[1934,54053,409],[1971,56757,409],[2007,55856,409],[2044,54159,409],[2080,56854,409],[2116,62692,409],[2152,57271,409],[2188,59591,409],[2226,62917,409],[2261,57781,409],[2298,59686,409],[2334,63129,409],[2370,58037,409],[2408,59783,409],[2481,63337,409],[2538,58257,409],[2577,59882,409],[2616,63660,409],[2654,58500,409],[2692,59973,409],[2730,63881,409],[2767,58602,409],[2804,60067,409],[2840,64221,409],[2878,58788,409],[2915,60165,409],[2950,64825,409],[2987,58973,409],[3023,60275,409],[3059,64916,409],[3095,59065,409],[3131,60384,409],[3167,64994,409],[3203,61010,409],[3239,60795,409],[3274,66730,409],[3312,61127,409],[3347,56953,409],[3383,66873,409],[3418,61244,409],[3495,57057,409],[3539,67151,409],[3578,61355,409],[3615,57161,409],[3652,67215,409],[3690,61490,409],[3726,57390,409],[3797,67285,409],[3858,61607,409],[3902,57913,409],[3939,67358,409],[3978,61717,409],[4014,58148,409],[4051,67430,409],[4087,61829,409],[4123,58366,409],[4167,67550,409],[4205,61931,409],[4240,58697,409],[4276,67622,409],[4315,62026,409],[4352,58876,409],[4389,67690,409],[4425,62134,409],[4530,59156,409],[4580,67757,409],[4633,62242,409],[4674,59256,409],[4711,67826,409],[4749,65071,409],[4785,59349,409],[4821,67890,409],[4859,65151,409],[4896,59491,409],[4933,67956,409],[4970,65229,409],[5007,62350,409],[5043,68022,409],[5079,65300,409],[5113,62477,409],[5149,68091,409],[5184,65374,409],[5219,62583,409],[5257,68157,409],[5293,65480,409],[5328,62809,409],[5363,68221,409],[5399,65572,409],[5457,63021,409],[5507,68287,409],[5547,65644,409],[5584,63232,409],[5622,68422,409],[5659,65734,409],[5694,63540,409],[5730,68574,409],[5766,65844,409],[5803,63768,409],[5845,68712,409],[5881,65989,409],[5917,63992,409],[5953,68852,409],[5988,66125,409],[6025,64124,409],[6060,69065,409],[6095,66270,409],[6134,65919,409],[6169,69213,409],[6205,66344,409],[6240,66055,409],[6276,69458,409],[6311,66519,409],[6346,66197,409],[6382,70003,409],[6417,68354,409],[6511,66410,409],[6558,70240,409],[6596,68510,409],[6632,66590,409],[6669,70495,409],[6706,68643,409],[6742,66659,409],[6779,70729,409],[6815,68785,409],[6850,66805,409],[6886,74511,409],[6921,68923,409],[6957,66940,409],[6992,74594,409],[7030,68994,409],[7066,67011,409],[7102,74664,409],[7137,69141,409],[7173,67080,409],[7210,74736,409],[7246,69304,409],[7282,71701,409],[7317,74806,409],[7352,69562,409],[7388,71821,409],[7424,74874,409],[7501,69882,409],[7549,71944,409],[7587,74942,409],[7625,70119,409],[7661,72062,409],[7698,75006,409],[7735,70357,409],[7771,72177,409],[7808,75073,409],[7845,70612,409],[7881,72299,409],[7919,75139,409],[7955,70848,409],[7990,72420,409],[8035,75214,409],[8071,70955,409],[8107,72568,409],[8143,75349,409],[8178,71064,409],[8214,72680,409],[8249,75529,409],[8284,71186,409],[8319,72791,409],[8354,75667,409],[8389,71310,409],[8424,72902,409],[8479,75811,409],[8519,71431,409],[8555,73026,409],[8590,76012,409],[8626,71576,409],[8662,73144,409],[8697,76186,409],[8732,75281,409],[8768,73263,409],[8807,76318,409],[8842,75418,409],[8878,73383,409],[8913,76476,409],[8949,75599,409],[8985,73554,409],[9020,76609,409],[9056,75737,409],[9092,73684,409],[9126,76740,409],[9161,75879,409],[9197,73797,409],[9231,76874,409],[9266,75943,409],[9301,73916,409],[9336,77010,409],[9371,76113,409],[9407,74037,409],[9501,77142,409],[9544,76251,409],[9581,74160,409],[9619,77332,409],[9655,76384,409],[9693,74280,409],[9729,77478,409],[9765,76547,409],[9800,74390,409],[9836,77609,409],[9871,76675,409],[9908,78558,409],[9943,77817,409],[9980,76807,409],[10017,78627,409],[10053,77982,409],[10089,76945,409],[10125,78696,409],[10161,78122,409],[10203,77078,409],[10240,78797,409],[10277,78272,409],[10318,77207,409],[10355,78904,409],[10390,86260,409],[10426,77268,409],[10495,78977,409],[10540,86377,409],[10579,77393,409],[10615,79044,409],[10652,86538,409],[10688,77546,409],[10725,79110,409],[10762,86720,409],[10799,77675,409],[10835,79171,409],[10871,86776,409],[10906,77738,409],[10950,79235,409],[10986,86947,409],[11021,77894,409],[11057,79300,409],[11094,87004,409],[11130,78055,409],[11166,79365,409],[11201,87114,409],[11237,78195,409],[11272,79427,409],[11308,87387,409],[11343,82609,409],[11380,79526,409],[11416,87508,409],[11481,82731,409],[11525,79624,409],[11562,87790,409],[11598,82849,409],[11634,79694,409],[11670,87884,409],[11705,82985,409],[11742,79761,409],[11777,88076,409],[11813,83112,409],[11848,79825,409],[11883,88260,409],[11918,83228,409],[11954,79890,409],[11989,88392,409],[12025,83345,409],[12061,79957,409],[12096,88498,409],[12130,83511,409],[12165,80022,409],[12200,88626,409],[12236,83770,409],[12273,80086,409],[12310,88800,409],[12345,84395,409],[12381,80176,409],[12417,88862,409],[12480,84477,409],[12523,82214,409],[12559,89036,409],[12595,84545,409],[12630,82294,409],[12666,89146,409],[12702,84603,409],[12738,82365,409],[12773,89201,409],[12811,84658,409],[12847,82431,409],[12883,89310,409],[12919,84713,409],[12955,82541,409],[12991,89422,409],[13026,84775,409],[13070,82672,409],[13106,89574,409],[13143,84835,409],[13179,82792,409],[13215,89686,409],[13250,84892,409],[13286,82922,409],[13321,89740,409],[13356,84947,409],[13391,83050,409],[13426,89796,409],[13514,85003,409],[13554,83170,409],[13590,89863,409],[13625,85058,409],[13662,83288,409],[13698,89922,409],[13734,85116,409],[13770,83403,409],[13806,89976,409],[13843,85172,409],[13878,83630,409],[13913,90030,409],[13949,85228,409],[13983,83915,409],[14019,90085,409],[14059,85283,409],[14095,84043,409],[14130,90165,409],[14165,85337,409],[14200,84190,409],[14235,90224,409],[14270,85390,409],[14306,84272,409],[14341,90279,409],[14377,85476,409],[14412,84331,409],[14464,90334,409],[14524,95040,409],[14575,85552,409],[14613,90388,409],[14649,95221,409],[14685,85610,409],[14720,90472,409],[14756,95397,409],[14791,85668,409],[14826,90544,409],[14861,95658,409],[14896,85725,409],[14933,90603,409],[14969,95721,409],[15004,85782,409],[15039,90729,409],[15074,95782,409],[15110,85840,409],[15145,90839,409],[15187,95841,409],[15223,85897,409],[15258,90939,409],[15293,95900,409],[15328,85953,409],[15364,91041,409],[15399,95960,409],[15434,86009,409],[15521,91136,409],[15561,96047,409],[15600,86065,409],[15638,91232,409],[15675,96106,409],[15711,86121,409],[15747,91334,409],[15783,96163,409],[15820,86178,409],[15856,91435,409],[15892,96218,409],[15928,86321,409],[15963,91563,409],[16000,96276,409],[16035,86433,409],[16070,91664,409],[16105,96344,409],[16140,86606,409],[16175,91770,409],[16210,96417,409],[16245,86665,409],[16280,91875,409],[16315,96520,409],[16351,86836,409],[16386,91980,409],[16421,96584,409],[16486,86893,409],[16529,92084,409],[16565,96645,409],[16601,87058,409],[16636,92174,409],[16673,96702,409],[16710,87172,409],[16745,92256,409],[16782,96760,409],[16818,87290,409],[16853,92340,409],[16888,96818,409],[16924,87605,409],[16959,92432,409],[16995,96874,409],[17032,87698,409],[17068,92551,409],[17104,96930,409],[17140,87981,409],[17175,92639,409],[17211,96986,409],[17246,88170,409],[17281,92720,409],[17325,97044,409],[17361,88568,409],[17397,92806,409],[17433,97101,409],[17501,88684,409],[17541,92893,409],[17577,97156,409],[17614,88741,409],[17649,93314,409],[17684,97211,409],[17719,88921,409],[17754,93392,409],[17789,97268,409],[17823,88978,409],[17858,93513,409],[17893,97324,409],[17928,89091,409],[17963,93596,409],[17998,97381,409],[18035,89256,409],[18105,93672,409],[18144,97436,409],[18181,89367,409],[18217,93756,409],[18254,97535,409],[18290,89515,409],[18326,93837,409],[18361,97594,409],[18397,89631,409],[18435,93919,409],[18519,97651,409],[18561,92979,409],[18598,94005,409],[18651,97707,409],[18696,93065,409],[18734,94180,409],[18772,97761,409],[18809,93152,409],[18846,94345,409],[18883,97819,409],[18919,93236,409],[18955,94428,409],[18991,97877,409],[19028,94094,409],[19064,94652,409],[19100,97934,409],[19136,94263,409],[19188,94854,409],[19267,97988,409],[19306,94553,409],[19342,95135,409],[19377,98043,409],[19414,94747,409],[19472,95306,409],[19520,98096,409],[19557,94947,409],[19592,95582,409]]}
 const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-US')
 const buttons = selector => [...document.querySelectorAll(selector + ' button')]
 function select(group, index) {
   group.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
 }
+
 if (location.hostname === 'yash456k.github.io') {
-  $('race').href = 'race.html'
+  $('comparison').href = 'race.html'
 } else {
   $('data').href = 'https://yash456k.github.io/NSK-Project-Public/records.ndjson.gz'
 }
 for (const link of document.links) {
-  if (link.protocol === 'https:' && !link.hasAttribute('download')) {
+  if (link.protocol === 'https:' && !link.hasAttribute('download') && !link.hash.startsWith('#')) {
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
   }
 }
 
-const {crash, leases, loads, controls} = summary
-$('opCount').textContent = fmt(leases.operations)
-$('nLost').textContent = crash.lost
-$('recovered').innerHTML = crash.recovered + '<b> / ' + crash.lost + '</b>'
-$('rivals').textContent = crash.rivals
+function playLabel(button, running, label) {
+  button.querySelector('span').textContent = running ? 'Ⅱ' : '▶'
+  button.querySelector('b').textContent = running ? 'Pause' : label
+}
+function revealPlayback(panel) {
+  if (panel.getBoundingClientRect().bottom > window.innerHeight) {
+    panel.scrollIntoView({ block: 'nearest' })
+  }
+}
 
-const steps = buttons('.steps')
+// Race times are microseconds since the start of the recorded burst. We
+// stretch the entire clock by the same factor, including the dispatch period.
+const endTime = Math.max(...race.map(([, end]) => end))
+const seek = $('seek')
+seek.max = endTime
+const seats = race.map((_, i) => {
+  const seat = document.createElement('i')
+  $(i < race.length/2 ? 'topSeats' : 'bottomSeats').append(seat)
+  return seat
+})
+let frame = null
+const text = (id, value) => {
+  if ($(id).textContent !== String(value)) $(id).textContent = value
+}
+function drawRace(now) {
+  seek.value = now
+  let won = 0, lost = 0, sent = 0, winner
+  race.forEach(([start, end, status], i) => {
+    let state = ''
+    if (now >= start) {
+      sent++
+      state = 'active'
+    }
+    if (now >= end) {
+      if (status === 200) {
+        won++
+        winner = i + 1
+        state = 'won'
+      } else {
+        lost++
+        state = 'lost'
+      }
+    }
+    if (seats[i].className !== state) seats[i].className = state
+  })
+  const finished = now >= endTime
+  $('raceNext').hidden = !finished
+  const ms = (now/1000).toFixed(1) + ' ms'
+  text('waiting', race.length - won - lost)
+  text('won', won)
+  text('lost', lost)
+  text('elapsed', ms)
+  seek.setAttribute('aria-valuetext', ms + ', ' + won + ' accepted and ' + lost + ' declined')
+  $('raceCourt').classList.toggle('taken', Boolean(won))
+  const pending = sent ? sent + (sent === 1 ? ' request sent' : ' requests sent') : 'Court available'
+  text('raceOwner', winner ? 'Player ' + winner + ' got the slot' : pending)
+  text('raceState', finished ? 'Complete' : !sent ? 'Ready' : frame === null ? 'Paused' : 'Replaying')
+  if (finished) {
+    text('raceNote', 'One winner, no double booking. All ' + race.length + ' players got an answer in ' + ms + '. The only saved hold matched player ' + winner + '.')
+  } else if (won) {
+    text('raceNote', 'The green dot got the court. The orange dots received “slot taken.” The rest are waiting for an answer.')
+  } else if (sent) {
+    text('raceNote', 'White dots have sent a request. Each turns green if it wins or orange if the slot is taken.')
+  } else {
+    text('raceNote', 'Each dot is one player. Start the race or drag the slider to see who gets the court.')
+  }
+}
+function stopRace() {
+  cancelAnimationFrame(frame)
+  frame = null
+  const now = Number(seek.value)
+  drawRace(now)
+  playLabel($('racePlay'), false, !now ? 'Start the race' : now >= endTime ? 'Replay the race' : 'Resume race')
+}
+$('racePlay').onclick = () => {
+  if (frame !== null) return stopRace()
+  revealPlayback($('stadium'))
+  const start = Number(seek.value) === endTime ? 0 : Number(seek.value)
+  const origin = performance.now()
+  playLabel($('racePlay'), true)
+  function tick(t) {
+    const now = Math.min(endTime, Math.round(start + Math.max(0, t-origin) * endTime / 5200))
+    drawRace(now)
+    if (now === endTime) stopRace()
+    else frame = requestAnimationFrame(tick)
+  }
+  frame = requestAnimationFrame(tick)
+}
+seek.oninput = stopRace
+drawRace(0)
+
+// The two-player timeline illustrates the rule. The comparison beneath it
+// reports the measured negative controls on a much larger set of requests.
+const {crash, leases, loads, controls} = summary
+const times = buttons('#times')
+function overlap(i) {
+  select(times, i)
+  const shared = 2 - i
+  $('second').style.gridColumn = (i+1) + ' / span 2'
+  text('second', ['Dev · 6–7', 'Dev · 6:30–7:30', 'Dev · 7–8'][i])
+  $('shared').hidden = !shared
+  if (shared) $('shared').style.gridColumn = (i+1) + ' / span ' + shared
+  text('overlap', shared ? shared*30 + ' min clash' : 'No overlap')
+  $('overlap').classList.toggle('warn', Boolean(shared))
+  text('badRule', ['Dev declined', 'Double booked', 'Both fit'][i])
+  $('badRule').className = i === 1 ? 'warn' : 'good'
+  text('goodRule', shared ? 'Dev declined' : 'Both fit')
+  $('goodRule').className = 'good'
+  text('collisionNote', [
+    'Both start at 6 pm. Either check catches the clash. Now try moving Dev’s start time half an hour later.',
+    'Both players need 6:30–7 pm. A start-time check misses that shared half hour. Checking every occupied block protects Maya’s booking.',
+    'Maya finishes just as Dev starts. They can both book without sharing a single minute.',
+  ][i])
+}
+times.forEach((button, i) => button.onclick = () => overlap(i))
+overlap(1)
+const mixed = controls.filter(row => row.scenario === 'mixed')
+text('controlProof', 'The start-only rule passed the same-start race. With overlapping starts it allowed ' +
+  mixed[0].accepted + ' reservations when only 49 could fit. The checker caught the bug in ' +
+  mixed.filter(row => row.caught).length + ' of ' + mixed.length + ' runs.')
+
+// The receipt is history. The court owner is current state. Retrying the
+// original operation after replacement must preserve both.
 const [original, clock, replacement] = rebooking
-const expiredIndex = original.receipt.index
-const receiptNumber = i => String(i + 1).padStart(2,'0')
-const scenes = [
-  [crash.lost + ' saved', 'Each tile is one stored outcome, including refusals. Select a tile to inspect the original decision.'],
-  [crash.lost + ' lost', 'SIGKILL stopped the worker after commit. Every connection reset while the database kept all the receipts.'],
-  ['Slot rebooked', 'After ' + clock.op.time / 60000 + ' minutes on the test clock, the highlighted hold expired. A new player claimed both units while all original replies were still missing.'],
-  [crash.recovered + ' recovered', 'Every retry returned its original receipt. The new booking survived all ' + crash.rivals + ' competing requests.']
+const steps = buttons('.steps')
+const events = [
+  ['Start', 'Saved', 'Maya’s hold', 'Maya gets a temporary hold.', 'The database saves her result with a unique request ID. The server still has to send her the answer.'],
+  ['Connection lost', 'No reply', 'Maya’s hold', 'The server crashes.', 'Maya gets no answer. Her hold is still on the court and the database still remembers her request.'],
+  ['After ' + clock.op.time / 60000 + ' minutes', 'Rebooked', 'Dev’s hold', 'Maya’s hold expires.', 'Dev requests the same hour and gets it. The original receipt still says Maya got a hold earlier.'],
+  ['Maya retries', 'Recovered', 'Dev’s hold', 'Dev keeps the court.', 'Maya gets the original answer back. It records what happened earlier. Retrying never creates a new hold, and all ' + crash.rivals + ' competing requests are declined.'],
 ]
-let cursor = 0, selected = 3, timer
+let step = 0, timer = null, selected = original.receipt.index
+function showStep(i) {
+  step = i
+  select(steps, i)
+  const [phase, reply, holder, title, explanation] = events[i]
+  text('phase', phase)
+  text('replyState', reply)
+  text('holderName', holder)
+  text('event', title)
+  text('crashNote', explanation)
+  $('replyState').classList.toggle('warn', i === 1)
+  $('holder').classList.toggle('outage', i === 1)
+  $('holder').classList.toggle('taken', i >= 2)
+}
+function stopCrash() {
+  clearTimeout(timer)
+  timer = null
+  playLabel($('crashPlay'), false, step === 3 ? 'Replay the crash' : step ? 'Continue' : 'Play the crash')
+}
+function advance(i) {
+  showStep(i)
+  if (i === 3) return stopCrash()
+  playLabel($('crashPlay'), true)
+  timer = setTimeout(() => advance(i + 1), 3200)
+}
+$('crashPlay').onclick = () => {
+  if (timer !== null) return stopCrash()
+  revealPlayback($('crashScreen'))
+  advance(step === 3 ? 0 : step + 1)
+}
+steps.forEach((button, i) => {
+  button.onclick = () => { showStep(i); stopCrash() }
+})
+showStep(0)
+text('recoveryProof', 'We stopped one worker after it saved ' + crash.lost + ' decisions and before it sent any replies. All ' +
+  crash.recovered + ' retries matched. Separately, we checked ' + fmt(leases.operations) + ' operations including holds, cancellations and expiry.')
+const meanings = {
+  held: 'The hold was saved.', confirmed: 'The hold was confirmed.',
+  conflict: 'The slot was already taken.', protected: 'A confirmed booking stayed protected.',
+  stale: 'The request referred to a hold that no longer existed.',
+}
 const tiles = crash.outcomes.map((outcome, i) => {
   const tile = document.createElement('button')
-  tile.dataset.kind = outcome
-  tile.classList.toggle('replaced', i === expiredIndex)
+  tile.textContent = String(i+1).padStart(2,'0')
+  tile.setAttribute('aria-label', 'Receipt ' + (i+1) + '. ' + meanings[outcome])
+  if (['held', 'confirmed'].includes(outcome)) tile.className = 'success'
   tile.onclick = () => { selected = i; inspect() }
-  if (i >= 32 && i < 40) tile.className = 'divide'
   $('grid').append(tile)
   return tile
 })
 function inspect() {
   select(tiles, selected)
-  const detail = cursor === 2 && selected === expiredIndex
-    ? 'expired → rebooked in revision ' + replacement.receipt.revision
-    : crash.outcomes[selected] + (cursor === 3 ? '  ·  exact match' : '  ·  stored decision')
-  $('caption').textContent = 'Receipt ' + receiptNumber(selected) + '  /  ' + detail
+  text('caption', 'Receipt ' + (selected+1) + ' · ' + meanings[crash.outcomes[selected]] +
+    (selected === original.receipt.index ? ' This is Maya’s original hold. Dev took over in revision ' + replacement.receipt.revision + '.' : '') +
+    ' Retry matched.')
 }
-function showStep(i) {
-  cursor = i
-  select(steps, i)
-  $('phase').textContent = scenes[i][0]
-  $('stepNote').textContent = scenes[i][1]
-  $('grid').className = ['', 'missing', 'rebooking', 'recovered'][i]
-  if (i === 2) selected = expiredIndex
-  tiles.forEach((tile, j) => {
-    const changed = i === 2 && j === expiredIndex
-    tile.textContent = changed ? '↻' : i === 3 ? '✓' : i ? '×' : receiptNumber(j)
-    tile.setAttribute('aria-label', 'Receipt ' + (j + 1) + ', ' +
-      (changed ? 'expired and rebooked' : crash.outcomes[j]))
-  })
-  inspect()
-}
-function pause() {
-  clearTimeout(timer)
-  timer = null
-  $('play').querySelector('span').textContent = 'Replay crash'
-}
-function advance(i) {
-  showStep(i)
-  if (i === 3) return pause()
-  $('play').querySelector('span').textContent = 'Pause replay'
-  timer = setTimeout(() => advance(i + 1), i === 0 ? 650 : 1850)
-}
-$('play').onclick = () => timer ? pause() : advance(cursor === 3 ? 0 : cursor)
-steps.forEach((button, i) => button.onclick = () => { pause(); showStep(i) })
-showStep(0)
-
-const cases = buttons('#cases')
-function compareStarts(i) {
-  select(cases, i)
-  const trials = controls.filter(row => row.scenario === (i ? 'mixed' : 'rush'))
-  const caught = trials.filter(row => row.caught).length
-  $('second').textContent = i ? '18:30 – 19:30' : '18:00 – 19:00 ×'
-  $('second').className = i ? 'clash' : 'denied'
-  $('flag').textContent = caught ? 'Overlap caught in ' + caught + ' of ' + trials.length + ' runs' : 'Same start rejected'
-  $('flag').className = caught ? '' : 'good'
-  $('result').textContent = 'In each 500-request run, ' + trials[0].accepted +
-    (i ? ' offers succeeded where only 49 could fit. Two different starts shared a middle unit.' :
-      ' offer succeeded. Checking only start times passed this test and hid the overlap bug.')
-}
-cases.forEach((b,i) => b.onclick = () => compareStarts(i))
-compareStarts(1)
+inspect()
 
 function meter(container, label, value, ratio, detail, warning = false) {
   const row = document.createElement('div')
@@ -335,23 +594,31 @@ function chart() {
   const metric = $('metric').value
   const get = r => metric === 'commands' ? r.commands.writes + r.commands.reads : r[metric]
   const max = Math.max(0, ...rows.map(get).filter(Number.isFinite))
-  $('metricLabel').textContent = $('metric').selectedOptions[0].text
-  $('attempts').textContent = fmt(rows[0].offered) + ' offers each'
+  text('metricLabel', metric === 'commands' ? 'Database calls' : 'Time for 95%')
+  text('attempts', fmt(rows[0].offered) + ' requests each')
   $('bars').replaceChildren()
   for (const [mode, label] of Object.entries(modes)) {
     const row = rows.find(r => r.mode === mode)
     const n = get(row)
-    const score = n === null ? 'p95 unavailable' : metric === 'commands' ? fmt(n) : n.toFixed(2) + ' ms'
-    const detail = n === null ? '\nAdmitted p95 ' + row.p95Ms.toFixed(2) + ' ms' : ''
+    const score = n === null ? 'Too many drops' : metric === 'commands' ? fmt(n) : n.toFixed(2) + ' ms'
+    const detail = n === null ? '\nAnswered requests only · p95 ' + row.p95Ms.toFixed(2) + ' ms' : ''
     meter($('bars'), label, score, n === null ? null : max ? n/max : 0,
-      fmt(Math.round(row.receivedPerSecond)) + ' replies/s · ' + fmt(row.wins) + ' wins · ' +
-      fmt(row.shed) + ' dropped' + (row.clean ? '' : ' · off target') + detail, !row.clean)
+      fmt(row.wins) + ' accepted · ' + fmt(row.conflicts) + ' taken · ' +
+      fmt(row.shed) + ' dropped · ' + fmt(Math.round(row.receivedPerSecond)) + ' replies/s' + detail, !row.clean)
   }
-  $('hint').textContent = {
-    offeredP95Ms:'Time starts at the scheduled send. Dropped offers rank last. If the 95th percentile is a drop, there is no bar. Admitted p95 covers only requests that got a reply.',
-    winnerP95Ms:'Only accepted reservations count toward this p95. Check dropped offers before comparing strategies.',
-    commands:'Total MongoDB reads and writes for admitted calls. A dropped offer issues no command.'
-  }[metric]
+  const clean = rows.filter(r => r.clean && Number.isFinite(get(r)))
+  const best = Math.min(...clean.map(get))
+  const leaders = clean.filter(r => get(r) === best)
+  const missed = rows.find(r => r.shed)
+  const lead = leaders.length > 1 ? 'Several methods tied for the lowest result.' :
+    modes[leaders[0]?.mode] + (metric === 'commands' ? ' used the fewest database calls.' : ' was quickest at the 95th percentile.')
+  text('takeaway', (clean.length ? lead : 'All methods missed the target.') +
+    (missed ? ' The client dropped ' + fmt(missed.shed) + ' requests on the ' + modes[missed.mode] + ' path.' : ' All four methods answered every request.'))
+  text('hint', {
+    offeredP95Ms:'Shorter bars are faster. For example, 7 ms means 95% of requests got an answer within 7 ms, including “slot taken.”',
+    winnerP95Ms:'Only successful requests count here. Check drops too. A method can be quick for winners while missing other requests.',
+    commands:'Shorter bars mean fewer database reads and writes. Compare methods with no drops so they’re doing the same amount of work.',
+  }[metric])
 }
 for (const name of ['rate','trial','metric']) $(name).onchange = chart
 chart()
@@ -363,32 +630,56 @@ const median = values => {
   const middle = Math.floor(sorted.length / 2)
   return sorted.length % 2 ? sorted[middle] : (sorted[middle-1] + sorted[middle])/2
 }
-$('reduction').innerHTML = (100 - 100*bytes[1]/bytes[0]).toFixed(1) + '% less<em>calendar data.</em>'
-$('calText').textContent = 'The app fetched court history to show upcoming slots. With ' + fmt(past) +
-  ' past bookings, fetching just the active window kept the same ' + results + ' visible slots.'
+text('reduction', (100 - 100*bytes[1]/bytes[0]).toFixed(1) + '% less data.')
+text('calText', 'Why fetch ' + fmt(past) + ' old bookings just to show the next few days? We tested a smaller calendar response that kept all ' + results + ' visible slots.')
 function calendar(i) {
   select(compare, i)
   $('samples').replaceChildren()
   const values = i ? samplesMs.map(median) : bytes
-  values.forEach((n,j) => meter($('samples'), j ? 'Active window' : 'Court history',
+  text('calMetric', i ? 'Median time' : 'JSON response')
+  values.forEach((n,j) => meter($('samples'), j ? 'Upcoming slots only' : 'Full court history',
     i ? n.toFixed(1) + ' ms' : fmt(n) + ' bytes', n/values[0],
     i ? 'Range ' + Math.min(...samplesMs[j]) + ' – ' + Math.max(...samplesMs[j]) + ' ms' : results + ' visible slots'))
+  text('calNote', i ? 'The smaller query also took less time on the test machine. This excludes the network and the browser.' :
+    'The same dates and times appeared in both calendars. The smaller response left out past bookings and unused fields.')
 }
 compare.forEach((b,i) => b.onclick = () => calendar(i))
 calendar(0)
-const nav = buttons('nav')
+
+const pages = [...document.querySelectorAll('[data-scene]')]
+const nav = [...document.querySelectorAll('nav a')]
+const nextLabels = ['Can two bookings overlap?', 'What if the server crashes?', 'How fast can it reply?', 'Can we load less data?', 'Back to the race']
 function navigate() {
-  pause()
-  const i = Math.max(0, nav.findIndex(b => b.getAttribute('aria-controls') === location.hash.slice(1)))
-  select(nav,i)
-  nav.forEach((b,j) => $(b.getAttribute('aria-controls')).hidden = i !== j)
+  stopRace()
+  stopCrash()
+  const index = Math.max(0, pages.findIndex(page => page.dataset.scene === location.hash.slice(1)))
+  pages.forEach((page,i) => {
+    page.hidden = i !== index
+    if (i === index) nav[i].setAttribute('aria-current','page')
+    else nav[i].removeAttribute('aria-current')
+    document.querySelectorAll('.progress i')[i].classList.toggle('here', i === index)
+  })
+  text('position', 'Test ' + (index + 1) + ' of ' + pages.length)
+  $('next').href = nav[(index+1) % pages.length].getAttribute('href')
+  $('next').querySelector('span').textContent = index === pages.length-1 ? '' : 'Next'
+  $('next').querySelector('b').textContent = nextLabels[index]
+  $('ci').href = 'https://github.com/Yash456k/NSK-Project-Public/actions/runs/' + (index === 0 ? '48993582663' : '48998747256')
+  $('ci').hidden = $('data').hidden = index === pages.length-1
+  $('data').hidden = $('data').hidden || index === 0
+  document.title = 'NSK Arena · ' + nav[index].textContent
 }
-nav.forEach(b => b.onclick = () => {
-  history.replaceState(null, '', '#' + b.getAttribute('aria-controls'))
+window.addEventListener('hashchange', () => {
   navigate()
+  window.scrollTo(0,0)
+  const title = document.querySelector('section:not([hidden]) h2')
+  title.tabIndex = -1
+  title.focus({ preventScroll: true })
 })
-window.addEventListener('hashchange', navigate)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { stopRace(); stopCrash() }
+})
 navigate()
+
 </script>
 </body>
 </html>
