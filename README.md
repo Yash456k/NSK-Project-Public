@@ -4,15 +4,19 @@
 
 <p>I built the <a href="https://www.nashiksportsklub.com">booking system</a> for three sports venues in Nashik. Walk-ins and online checkouts compete for the same seven courts. Then I built a lab to see how those reservations could fail.</p>
 
-**[▶ Open NSK Arena](https://yash456k.github.io/NSK-Project-Public/)** · [Race 500 players](https://yash456k.github.io/NSK-Project-Public/race.html) · [Verify the recordings](docs/arena/README.md)
+**[▶ Watch 500 players race for one court](https://yash456k.github.io/NSK-Project-Public/)** · [Compare two designs](https://yash456k.github.io/NSK-Project-Public/race.html) · [Verify the recordings](docs/arena/README.md)
 
 </div>
+
+## One court, 500 players
+
+[NSK Arena](https://yash456k.github.io/NSK-Project-Public/) starts with one recorded race. Each dot is a simulated player asking for the same hour. Drag the slider to see which request won, then try changing the start time of a second booking. All five experiments run in your browser without contacting the live app.
 
 ## What if the server saves a booking and dies before replying?
 
 I killed an HTTP worker after MongoDB committed a batch of 64 decisions. All 64 connections reset. I advanced the test clock three minutes, let a new player take the expired slot, then retried the entire batch alongside 16 rivals. **All 64 retries returned their original receipts. The new booking stayed put.**
 
-[NSK Arena](https://yash456k.github.io/NSK-Project-Public/) replays the crash and three more experiments. It runs in your browser using recorded synthetic data.
+[Follow one hold through the crash](https://yash456k.github.io/NSK-Project-Public/#crash) or try another experiment.
 
 - [Break the booking rule](https://yash456k.github.io/NSK-Project-Public/#collision). A deliberately flawed implementation passed the single-slot race. With staggered starts it accepted 97 offers where only 49 could fit. The checker caught the overlap in every trial.
 - [Compare four strategies](https://yash456k.github.io/NSK-Project-Public/#traffic). At 50 offers/s, a fixed batching timer cost about 2 ms. At 4,000 offers/s, adaptive batching kept p95 below 7.1 ms in both three-second trials. See the dropped offers too.

@@ -2,7 +2,9 @@
 
 [Play the recording](https://yash456k.github.io/NSK-Project-Public/) · [GitHub Actions run](https://github.com/Yash456k/NSK-Project-Public/actions/runs/48998747256) · [Run summary](summary.json) · [Raw records, 9.1 MiB](https://yash456k.github.io/NSK-Project-Public/records.ndjson.gz)
 
-A customer presses pay, the server writes the result, and the connection drops. By the time the customer tries again, someone else owns the court. Which answer should they get?
+Start with [the race](https://yash456k.github.io/NSK-Project-Public/#race). Each dot represents one simulated player in the first batched single-slot burst of the [earlier paired experiment](../lab/README.md). Player numbers indicate dispatch order. The clock follows recorded send and response times in slow motion. The example court label and time of day are illustrative.
+
+Then [move a booking by half an hour](https://yash456k.github.io/NSK-Project-Public/#collision) or [replay a lost reply](https://yash456k.github.io/NSK-Project-Public/#crash). In this separate test, the server saves a hold and the connection drops. By the time the customer tries again, someone else owns the court. Which answer should they get?
 
 ## A retry needs its own receipt
 
@@ -71,4 +73,4 @@ The [verifier](../../arena/verify.js) checks the workload schedule, replays reco
 
 Worker command counters and process signals are reported by the harness and checked for consistency. Replay cannot authenticate the machine or independently observe a process death. Warm-ups are excluded. The CI artifact also contains the original recording under `arena-full/` while GitHub retains it.
 
-Run `npm run arena:build` after changing the [page template](../../arena/page.html) or the archived measurements. The generated [viewer](index.html) works offline. The separate [500-player burst replay](../lab/README.md) comes from an earlier paired experiment.
+Run `npm run arena:build` after changing the [page template](../../arena/page.html), [styles](../../arena/page.css), [interactions](../../arena/page.js) or archived measurements. The generated [viewer](index.html) works offline. Its first scene extracts 500 observations from [the original burst replay](../lab/replay.html). The Arena archive covers the control, crash, lifecycle and paced tests. Each experiment links to its own evidence.

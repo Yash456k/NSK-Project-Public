@@ -4,391 +4,186 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Replay a worker crash, expose a double booking and compare four booking algorithms with synthetic data from Nashik Sports Klub's concurrency lab.">
-<title>NSK Arena · The last court</title>
+<meta name="description" content="Watch 500 players race for one court. Explore how the Nashik Sports Klub booking lab handles competing requests, crashes and heavy traffic.">
+<title>NSK Arena · Booking stress tests</title>
 <link rel="icon" href="data:,">
-<style>
-:root{color-scheme:dark;--ink:#f4f4eb;--dim:#a4a8a0;--faint:#797e77;--line:#282d28;--green:#c0fb5c;--orange:#ff8c63;--mono:ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace}
-*{box-sizing:border-box}
-body{margin:0;background:#000;color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
-main,header,footer{width:min(1140px,91%);margin:auto}
-header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{height:92px;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:900;letter-spacing:-1.3px}
-.brand svg{color:var(--green);width:43px;transform:skew(-13deg)}
-.brand span{color:var(--green);font-weight:400}
-a{color:inherit;text-decoration:none}
-a:hover{text-decoration:underline;text-underline-offset:4px}
-.links{display:flex;gap:24px;align-items:center;font-size:14px}
-.links i{color:var(--green);font-style:normal}
-button,select{cursor:pointer;background:none;color:inherit;font:inherit;border:0;padding:0}
-button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:4px}
-button:disabled{cursor:default}
-[hidden]{display:none!important}
-nav{display:flex;gap:32px;margin:27px 0 0;color:var(--dim);font-size:15px}
-nav button{padding:9px 0 10px;border-bottom:2px solid transparent}
-nav [aria-pressed=true]{color:var(--ink);border-color:var(--green)}
-nav button:hover,.steps button:hover{color:var(--ink)}
-small,.tag,.steps b,.meter strong{font:12px/1.45 var(--mono);letter-spacing:.07em;text-transform:uppercase}
-.tag{color:var(--green);display:flex;align-items:center;gap:10px}
-.tag:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}
-.scene{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:64px 0 60px;align-items:center}
-h1,h2,p{margin:0}
-h1,h2{font-size:clamp(50px,5.5vw,79px);line-height:1.02;letter-spacing:-.069em;margin:19px 0 23px;font-weight:700}
-em{display:block;color:var(--green);font:italic 1.01em/.99 Georgia,'Times New Roman',serif;letter-spacing:-.058em}
-p{color:var(--dim);max-width:48ch;font-size:17px;line-height:1.6}
-p strong{color:var(--ink);font-weight:500}
-.cta{display:inline-flex;gap:16px;align-items:center;justify-content:center;margin-top:27px;background:var(--green);color:#101403;padding:14px 22px;border-radius:30px;font-size:16px;font-weight:700;letter-spacing:-.025em}
-.cta:hover{background:#dbff97}
-.cta svg{width:16px;height:16px}
-.steps{display:flex;gap:17px;margin-top:30px}
-.steps button{border-top:2px solid var(--line);text-align:left;padding-top:10px;color:var(--dim);flex:1;font-size:14px}
-.steps b{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
-.steps [aria-pressed=true]{color:var(--green);border-color:currentColor}
-.steps [aria-pressed=true] b{color:inherit}
-figure{margin:0;min-width:0}
-.screen{background:#0b0d0b;border:1px solid #2a3029;border-radius:18px;padding:24px}
-small{color:var(--dim)}
-.screen .row strong{font:500 14px var(--mono)}
-#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;padding:22px 0}
-#grid button{height:34px;background:#30362e;border:1px solid #454c42;border-radius:5px;color:#bec6b8;font:13px var(--mono);transition:background .22s,color .22s,transform .22s}
-#grid button[data-kind=held]{background:#99cc47;border-color:#99cc47;color:#142307}
-#grid button[data-kind=confirmed]{background:#e5ffad;border-color:#e5ffad;color:#101900}
-#grid button[data-kind=protected]{background:#637f3e;border-color:#637f3e;color:white}
-#grid button[data-kind=stale]{background:#191d18;color:#868d81;border-color:#30352d}
-#grid.missing button{background:#2c160e;border-color:#63331d;color:var(--orange)}
-#grid.rebooking button{background:#181b18;border-color:#30352d;color:#81897c}
-#grid.rebooking button.replaced{background:var(--green);border-color:var(--green);color:#182400;font:bold 22px/1 Arial,sans-serif}
-#grid.recovered button{background:var(--green);color:#172207;border-color:var(--green)}
-#grid button:hover,#grid [aria-pressed=true]{outline:1px solid white;outline-offset:2px;transform:translateY(-1px)}
-#grid .divide{margin-top:6px}
-#caption{font:13px/1.5 var(--mono);color:var(--ink)}
-#stepNote{border-top:1px solid var(--line);padding-top:16px;margin-top:17px;min-height:62px;font-size:15px}
-.stats{border-block:1px solid var(--line);padding:28px 0;display:grid;grid-template-columns:repeat(3,1fr)}
-.stats>div+div{padding-left:12%;border-left:1px solid var(--line)}
-.stats strong{display:block;font-size:clamp(32px,3.8vw,52px);line-height:1.1;letter-spacing:-.06em;margin-bottom:6px}
-.stats span{display:block;font-size:14px;color:var(--dim)}
-.stats strong b{color:var(--green);font-weight:inherit}
-footer{padding:25px 0 36px;color:var(--dim);font-size:13px}
-footer .links{font-size:inherit}
-select{font-size:14px;border:1px solid #4b5148;border-radius:8px;padding:7px 10px;background:#111510}
-.controls{margin:24px 0 0;justify-content:flex-start;gap:16px}
-.controls label{display:grid;gap:6px;font-size:13px;color:var(--dim)}
-.controls select{color:var(--ink)}
-#bars{margin:16px 0}
-.meter{padding:13px 0;border-bottom:1px solid var(--line)}
-.meter b{font-size:15px}
-.meter strong{letter-spacing:0;text-transform:none;color:var(--green)}
-.track{background:#222720;margin:9px 0;height:7px;border-radius:2px;overflow:hidden}
-.track i{display:block;height:100%;background:var(--green)}
-.meter span{white-space:pre-line;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
-.warn strong,#flag{color:var(--orange)}
-.warn i{background:repeating-linear-gradient(115deg,#49271d 0 5px,var(--orange) 5px 8px)}
-.note{font-size:14px;color:var(--dim);margin-top:16px;line-height:1.5}
-.choices{display:flex;gap:8px;margin-top:24px}
-.choices button{padding:9px 15px;border:1px solid #494e47;border-radius:30px;font-size:14px}
-.choices [aria-pressed=true]{color:#111900;background:var(--green);border-color:var(--green)}
-#intervals{position:relative;margin:30px 0 16px;display:grid;gap:10px;background:repeating-linear-gradient(90deg,#30362f 0 1px,transparent 1px 33.333%);padding:16px 0}
-#intervals span{font:13px var(--mono);width:66.667%;text-align:center;padding:17px 0;background:var(--green);color:black;border-radius:6px}
-#intervals .clash{margin-left:33.333%;background:var(--orange)}
-#intervals .denied{background:#272c26;color:#e5e8e1}
-#flag{font-weight:700;margin:26px 0 6px;font-size:23px;letter-spacing:-.04em}
-#flag.good{color:var(--green)}
-#calendar .meter{padding:26px 0}
-#calendar .track{height:18px}
-#calendar .meter:first-child i{background:#90978a}
-@media(max-width:980px){
-  .scene{gap:4%} h1,h2{font-size:5.7vw} .screen{padding:18px} #grid{gap:6px} .steps{gap:8px}
-}
-@media(max-width:790px){
-  header{height:72px} .scene{grid-template-columns:1fr;gap:34px;padding:38px 0} h1,h2{font-size:clamp(43px,10.7vw,68px);margin:16px 0 18px}
-  main,header,footer{width:min(570px,91%)} nav{margin-top:16px;justify-content:space-between;gap:6px}
-  .stats{gap:12px;padding:20px 0}.stats>div+div{padding-left:10%}.stats span{font-size:12px}.stats strong{font-size:clamp(21px,5.9vw,36px)}
-  .links{gap:16px;font-size:13px}.brand{font-size:18px;gap:8px}.brand svg{width:33px}
-  .steps{margin-top:24px}.steps button{font-size:13px}p{font-size:16px}
-}
-@media(max-width:480px){
-  header .source{display:none}nav{font-size:13px}.screen{padding:16px} #grid{gap:5px} #grid button{height:30px}
-  .tag,small{font-size:10px} .screen .row strong{font-size:12px}.steps button{font-size:12px}.cta{margin-top:20px}
-  footer .links{gap:12px}.meter b{font-size:14px}.controls{gap:10px}select{font-size:13px}
-}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<style>/*STYLES*/</style>
 </head>
 <body>
 <header>
-  <div class="brand">
+  <a class="brand" href="#race" aria-label="NSK Arena home">
     <svg viewBox="0 0 48 30" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
       <path d="M2 2H46V28H2ZM2 7H46M2 23H46M24 2V28M11 7V23M37 7V23M11 15H37"/>
     </svg>
     NSK <span>Arena</span>
-  </div>
-  <div class="links"><a id="race" href="../lab/replay.html">500-player race <i>↗</i></a><a class="source" href="https://github.com/Yash456k/NSK-Project-Public">GitHub <i>↗</i></a></div>
+  </a>
+  <nav aria-label="Booking experiments">
+    <a href="#race" aria-current="page">The race</a>
+    <a href="#collision">Overlap</a>
+    <a href="#crash">Crash</a>
+    <a href="#traffic">Traffic</a>
+    <a href="#calendar">Calendar</a>
+  </nav>
+  <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/f5c857fc9eabce3f770466a2e7169909bd227e69/docs/arena">How it works ↗</a>
 </header>
 <main>
-<nav aria-label="Experiments">
-  <button aria-controls="crash" aria-pressed="true">Worker crash</button>
-  <button aria-controls="collision" aria-pressed="false">Double booking</button>
-  <button aria-controls="traffic" aria-pressed="false">Traffic</button>
-  <button aria-controls="calendar" aria-pressed="false">Calendar</button>
-</nav>
-<section id="crash" class="scene">
-  <div>
-    <div class="tag">Recorded replay · Synthetic bookings</div>
-    <h1>Kill the worker.<em>Keep the booking.</em></h1>
-    <p>MongoDB saved a batch of <strong id="nLost"></strong> decisions. Then the HTTP worker died before a single player got a reply. What happens when they all try again?</p>
-    <button id="play" class="cta">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1L15 8L3 15Z" fill="currentColor"/></svg>
-      <span>Replay crash</span>
-    </button>
-    <div class="steps" aria-label="Replay steps">
-      <button aria-pressed="true"><b>01</b>Commit</button>
-      <button aria-pressed="false"><b>02</b>Crash</button>
-      <button aria-pressed="false"><b>03</b>Rebook</button>
-      <button aria-pressed="false"><b>04</b>Retry</button>
+<h1 class="sr">Nashik Sports Klub booking experiments</h1>
+<section data-scene="race" aria-labelledby="raceTitle">
+  <div class="intro">
+    <div class="tag">Nashik Sports Klub · Booking lab</div>
+    <h2 id="raceTitle">500 players.<em>One court.</em></h2>
+    <p>Everyone wants the same hour. Can the booking system give it to <strong>exactly one player</strong> and tell the other 499 it’s taken?</p>
+    <button class="play" id="racePlay"><span aria-hidden="true">▶</span> <b>Start the race</b></button>
+    <p class="fine">A slowed-down recording of a test with simulated players. No real courts are booked.</p>
+  </div>
+  <figure class="screen" id="stadium">
+    <div class="row"><small>Court 01 · 6–7 pm</small><span class="live" id="raceState">Ready</span></div>
+    <div class="crowd" id="topSeats" aria-hidden="true"></div>
+    <div class="court" id="raceCourt">
+      <svg viewBox="0 0 500 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 2H498V168H2ZM2 23H498M2 147H498M102 23V147M398 23V147M102 85H398"/>
+        <path stroke-dasharray="3 4" d="M250 0V170"/>
+      </svg>
+      <div class="owner" id="raceOwner">Court available</div>
     </div>
+    <div class="crowd" id="bottomSeats" aria-hidden="true"></div>
+    <div class="scores" aria-label="Each dot represents one simulated player">
+      <div><b id="waiting">500</b><span>Waiting</span></div>
+      <div><b id="won">0</b><span>Got the slot</span></div>
+      <div><b id="lost">0</b><span>Told it’s taken</span></div>
+    </div>
+    <div class="scrub"><input id="seek" type="range" min="0" step="1" value="0" aria-label="Move through the recorded race"><output for="seek" id="elapsed"></output></div>
+    <figcaption class="raceCaption">
+      <span id="raceNote" aria-live="polite"></span>
+      <a id="raceNext" href="#collision" hidden>Try two overlapping bookings →</a>
+    </figcaption>
+  </figure>
+  <details>
+    <summary>Where did the 500 requests come from?</summary>
+    <p>This is one burst from the million-request lab. The dots follow the order the client sent the requests. Each one changes color when a reply arrives. The clock uses the actual response times. Court names and hours illustrate the test.</p>
+    <p>Three server processes compete to reserve the hour. The database checks and claims both half hours in a single update. The first request sent can still lose if another worker reaches the database first.</p>
+    <a id="comparison" href="../lab/replay.html">Compare individual and grouped writes ↗</a>
+  </details>
+</section>
+<section data-scene="collision" hidden aria-labelledby="collisionTitle">
+  <div class="intro">
+    <div class="tag">Two players · One court</div>
+    <h2 id="collisionTitle">Where’s the<em>overlap?</em></h2>
+    <p>Maya booked 6–7 pm. Pick a start time for Dev’s hour and see why checking the start time alone can sell the same court twice.</p>
+    <div class="choices" id="times" role="group" aria-label="Dev’s start time">
+      <button>6 pm</button><button aria-pressed="true">6:30 pm</button><button>7 pm</button>
+    </div>
+    <p class="fine">Try 7 pm to see two bookings fit back to back.</p>
   </div>
   <figure class="screen">
-    <div class="row"><small>One tile per receipt</small><strong id="phase"></strong></div>
-    <div id="grid" aria-label="Inspect receipts in commit order"></div>
-    <figcaption id="caption" aria-live="polite"></figcaption>
-    <p id="stepNote" aria-live="polite"></p>
-  </figure>
-</section>
-<section id="collision" class="scene" hidden>
-  <div>
-    <div class="tag">Negative control · 3 seeds</div>
-    <h2>Two starts.<em>One court.</em></h2>
-    <p>I deliberately allowed any booking with a unique start time. A race for a single hour looks fine. Move one player by 30 minutes and see what the checker catches.</p>
-    <div class="choices" id="cases"><button aria-pressed="false">Same start</button><button aria-pressed="true">Overlapping</button></div>
-  </div>
-  <figure class="screen">
-    <small>Illustrative pair · Half-hour units</small>
-    <div id="intervals"><span>18:00 – 19:00</span><span id="second"></span></div>
-    <div class="row"><small>18:00</small><small>18:30</small><small>19:00</small><small>19:30</small></div>
-    <div id="flag"></div>
-    <figcaption id="result" class="note" aria-live="polite"></figcaption>
-  </figure>
-</section>
-<section id="traffic" class="scene" hidden>
-  <div>
-    <div class="tag">Fixed inventory · Loopback HTTP</div>
-    <h2>Turn up<em>the traffic.</em></h2>
-    <p>Send requests on a clock, even when earlier ones are waiting. Compare four strategies over three seconds. At 500 in flight, the client drops new offers.</p>
-    <div class="row controls">
-      <label>Offered per second<select id="rate"></select></label>
-      <label>Trial<select id="trial"><option value="0">01</option><option value="1">02</option></select></label>
-      <label>Measure<select id="metric"><option value="offeredP95Ms">Offered p95</option><option value="winnerP95Ms">Winner p95</option><option value="commands">DB commands</option></select></label>
+    <div class="row"><small>Court 01</small><span class="live" id="overlap"></span></div>
+    <div class="hours"><span>6 pm</span><span>6:30</span><span>7 pm</span><span>7:30</span><span>8 pm</span></div>
+    <div id="lanes">
+      <span>Maya · 6–7</span><span id="second"></span><i id="shared"></i>
     </div>
-    <p id="hint" class="note"></p>
+    <div class="verdict" aria-live="polite">
+      <div><small>Check only the start</small><strong id="badRule"></strong></div>
+      <div><small>Check the full hour</small><strong id="goodRule"></strong></div>
+    </div>
+    <figcaption id="collisionNote"></figcaption>
+  </figure>
+  <details>
+    <summary>How did we check that the tests catch a double booking?</summary>
+    <p id="controlProof"></p>
+    <p>The timeline above is an illustration of the rule. The test ran against a separate, deliberately broken implementation with synthetic requests.</p>
+  </details>
+</section>
+<section data-scene="crash" hidden aria-labelledby="crashTitle">
+  <div class="intro">
+    <div class="tag">A separate test · Lost replies</div>
+    <h2 id="crashTitle">No reply.<em>Whose court?</em></h2>
+    <p>Maya gets a three-minute hold. The server crashes before it can tell her. Dev takes the slot after it expires. Can Maya’s retry accidentally take it back?</p>
+    <button id="crashPlay" class="play"><span aria-hidden="true">▶</span> <b>Play the crash</b></button>
+    <p class="fine">Follow one hold from a batch of 64 saved decisions. The names are illustrative.</p>
+  </div>
+  <figure class="screen" id="crashScreen">
+    <div class="row"><small id="phase"></small><span class="live" id="replyState"></span></div>
+    <div class="steps" role="group" aria-label="Inspect a moment">
+      <button>1. Hold</button><button>2. Crash</button><button>3. Rebook</button><button>4. Retry</button>
+    </div>
+    <div class="court" id="holder">
+      <svg viewBox="0 0 500 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 2H498V168H2ZM2 23H498M2 147H498M102 23V147M398 23V147M102 85H398"/>
+        <path stroke-dasharray="3 4" d="M250 0V170"/>
+      </svg>
+      <div class="owner" id="holderName"></div>
+    </div>
+    <figcaption class="crashStory" aria-live="polite">
+      <strong id="event"></strong>
+      <p id="crashNote"></p>
+    </figcaption>
+  </figure>
+  <details>
+    <summary>Inspect all 64 saved decisions</summary>
+    <p id="recoveryProof"></p>
+    <p>Select any receipt to see its original result. A match means the retry got the same answer, including refusals. An expired hold stays expired.</p>
+    <div id="grid" role="group" aria-label="Receipts in commit order"></div>
+    <p id="caption" aria-live="polite"></p>
+  </details>
+</section>
+<section data-scene="traffic" hidden aria-labelledby="trafficTitle">
+  <div class="intro">
+    <div class="tag">Four strategies · One host</div>
+    <h2 id="trafficTitle">How fast<em>can it reply?</em></h2>
+    <p>Choose how many requests arrive each second. Each method faces the same three-second rush. Look for quick replies <strong>and zero drops</strong>.</p>
+    <div class="controls">
+      <label>Requests / sec<select id="rate"></select></label>
+      <label>Trial<select id="trial"><option value="0">1 of 2</option><option value="1">2 of 2</option></select></label>
+      <label>Compare<select id="metric"><option value="offeredP95Ms">Reply time</option><option value="winnerP95Ms">Winners only</option><option value="commands">Database calls</option></select></label>
+    </div>
+    <p class="fine" id="hint"></p>
   </div>
   <figure class="screen">
     <div class="row"><small id="metricLabel"></small><small id="attempts"></small></div>
-    <div id="bars" aria-live="polite"></div>
-    <figcaption class="note">Direct sends one update per offer. Filtered reads after a write miss. Fixed groups requests on a 2 ms timer. Adaptive skips that timer on an idle court.</figcaption>
+    <div id="bars"></div>
+    <figcaption id="takeaway" aria-live="polite"></figcaption>
   </figure>
+  <details>
+    <summary>What are the four methods and what counts as a drop?</summary>
+    <p><strong>Direct</strong> sends one database update per request. <strong>Filtered</strong> tries a conditional update and reads the blocking reservation if it fails. <strong>Fixed batch</strong> groups requests for the same court on a 2 ms timer. <strong>Adaptive</strong> skips that timer on an idle court.</p>
+    <p>At 500 outstanding requests the test client drops new arrivals. Reply time starts at the scheduled send and includes replies that say the slot is taken. Drops rank last. If the 95th percentile falls on a drop, there’s no time to plot.</p>
+    <p>These are short tests on one machine with no payments or network round trips to other hosts. They measure the lab’s fixed inventory model. Production capacity is unknown.</p>
+  </details>
 </section>
-<section id="calendar" class="scene" hidden>
-  <div>
-    <div class="tag">NSK app · Isolated backend test</div>
-    <h2 id="reduction"></h2>
+<section data-scene="calendar" hidden aria-labelledby="calendarTitle">
+  <div class="intro">
+    <div class="tag">Private app · Local test</div>
+    <h2 id="calendarTitle">Same slots.<em id="reduction"></em></h2>
     <p id="calText"></p>
-    <div class="choices" id="compare"><button aria-pressed="true">JSON bytes</button><button aria-pressed="false">Median time</button></div>
+    <div class="choices" id="compare" role="group" aria-label="Compare calendar measurements"><button aria-pressed="true">Response size</button><button>Server time</button></div>
+    <p class="fine">This proposed change is under review. The live booking app hasn’t been changed by this experiment.</p>
   </div>
   <figure class="screen">
-    <small>Guest calendar · Synthetic data</small>
+    <div class="row"><small>Guest calendar</small><small id="calMetric"></small></div>
     <div id="samples"></div>
-    <figcaption class="note">Ten alternating samples per path, including JSON serialization. Local controller timings exclude browser and network costs. The application change is under review.</figcaption>
-    <p class="note"><strong>Separate private app test.</strong> The public CI recording and verifier cover only the lab. These calendar measurements require the private backend.</p>
+    <figcaption id="calNote" aria-live="polite"></figcaption>
   </figure>
+  <details>
+    <summary>How was the app measured?</summary>
+    <p>On a disposable database, a guest requested a court calendar with 10,000 synthetic past bookings, 48 active entries, one cancellation and one later reservation outside the window. Ten alternating samples per query include JSON serialization. They exclude the network and browser.</p>
+    <p>The controller test requires the private application. The public verifier and traffic recordings cover the separate lab experiments. Only the aggregate calendar measurements are included here.</p>
+  </details>
 </section>
-<div class="stats">
-  <div><strong id="opCount"></strong><span>Hold lifecycle operations checked</span></div>
-  <div><strong id="recovered"></strong><span>Lost replies recovered by retry</span></div>
-  <div><strong id="rivals"></strong><span>Rivals blocked after rebooking</span></div>
+<div class="pager">
+  <div><small id="position"></small><div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <a id="next" href="#collision"><span>Next</span> <b></b> <i>→</i></a>
 </div>
 </main>
 <footer>
-  <div>One host · Three HTTP workers · Synthetic load · No live traffic</div>
-  <div class="links">
-    <a href="https://github.com/Yash456k/NSK-Project-Public/actions/runs/48998747256">CI run ↗</a>
-    <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/f5c857fc9eabce3f770466a2e7169909bd227e69/docs/arena">Method ↗</a>
-    <a id="data" href="records.ndjson.gz" download>Raw run ↓</a>
-  </div>
+  <span>NSK Arena · Recorded tests with synthetic data</span>
+  <div><a id="ci" href="https://github.com/Yash456k/NSK-Project-Public/actions/runs/48998747256">Test run ↗</a>
+  <a id="data" href="records.ndjson.gz" download>Arena log ↓</a>
+  <a href="https://github.com/Yash456k/NSK-Project-Public">GitHub ↗</a></div>
 </footer>
-<noscript>Enable JavaScript to inspect the recorded results. The method and raw data are linked above.</noscript>
+<noscript>Enable JavaScript to play the recorded tests or follow the GitHub link to read the results.</noscript>
 <script>
-const {summary, availability, rebooking} = /*ARCHIVE*/
-const $ = id => document.getElementById(id)
-const fmt = n => n.toLocaleString('en-US')
-const buttons = selector => [...document.querySelectorAll(selector + ' button')]
-function select(group, index) {
-  group.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
-}
-if (location.hostname === 'yash456k.github.io') {
-  $('race').href = 'race.html'
-} else {
-  $('data').href = 'https://yash456k.github.io/NSK-Project-Public/records.ndjson.gz'
-}
-for (const link of document.links) {
-  if (link.protocol === 'https:' && !link.hasAttribute('download')) {
-    link.target = '_blank'
-    link.rel = 'noopener noreferrer'
-  }
-}
-
-const {crash, leases, loads, controls} = summary
-$('opCount').textContent = fmt(leases.operations)
-$('nLost').textContent = crash.lost
-$('recovered').innerHTML = crash.recovered + '<b> / ' + crash.lost + '</b>'
-$('rivals').textContent = crash.rivals
-
-const steps = buttons('.steps')
-const [original, clock, replacement] = rebooking
-const expiredIndex = original.receipt.index
-const receiptNumber = i => String(i + 1).padStart(2,'0')
-const scenes = [
-  [crash.lost + ' saved', 'Each tile is one stored outcome, including refusals. Select a tile to inspect the original decision.'],
-  [crash.lost + ' lost', 'SIGKILL stopped the worker after commit. Every connection reset while the database kept all the receipts.'],
-  ['Slot rebooked', 'After ' + clock.op.time / 60000 + ' minutes on the test clock, the highlighted hold expired. A new player claimed both units while all original replies were still missing.'],
-  [crash.recovered + ' recovered', 'Every retry returned its original receipt. The new booking survived all ' + crash.rivals + ' competing requests.']
-]
-let cursor = 0, selected = 3, timer
-const tiles = crash.outcomes.map((outcome, i) => {
-  const tile = document.createElement('button')
-  tile.dataset.kind = outcome
-  tile.classList.toggle('replaced', i === expiredIndex)
-  tile.onclick = () => { selected = i; inspect() }
-  if (i >= 32 && i < 40) tile.className = 'divide'
-  $('grid').append(tile)
-  return tile
-})
-function inspect() {
-  select(tiles, selected)
-  const detail = cursor === 2 && selected === expiredIndex
-    ? 'expired → rebooked in revision ' + replacement.receipt.revision
-    : crash.outcomes[selected] + (cursor === 3 ? '  ·  exact match' : '  ·  stored decision')
-  $('caption').textContent = 'Receipt ' + receiptNumber(selected) + '  /  ' + detail
-}
-function showStep(i) {
-  cursor = i
-  select(steps, i)
-  $('phase').textContent = scenes[i][0]
-  $('stepNote').textContent = scenes[i][1]
-  $('grid').className = ['', 'missing', 'rebooking', 'recovered'][i]
-  if (i === 2) selected = expiredIndex
-  tiles.forEach((tile, j) => {
-    const changed = i === 2 && j === expiredIndex
-    tile.textContent = changed ? '↻' : i === 3 ? '✓' : i ? '×' : receiptNumber(j)
-    tile.setAttribute('aria-label', 'Receipt ' + (j + 1) + ', ' +
-      (changed ? 'expired and rebooked' : crash.outcomes[j]))
-  })
-  inspect()
-}
-function pause() {
-  clearTimeout(timer)
-  timer = null
-  $('play').querySelector('span').textContent = 'Replay crash'
-}
-function advance(i) {
-  showStep(i)
-  if (i === 3) return pause()
-  $('play').querySelector('span').textContent = 'Pause replay'
-  timer = setTimeout(() => advance(i + 1), i === 0 ? 650 : 1850)
-}
-$('play').onclick = () => timer ? pause() : advance(cursor === 3 ? 0 : cursor)
-steps.forEach((button, i) => button.onclick = () => { pause(); showStep(i) })
-showStep(0)
-
-const cases = buttons('#cases')
-function compareStarts(i) {
-  select(cases, i)
-  const trials = controls.filter(row => row.scenario === (i ? 'mixed' : 'rush'))
-  const caught = trials.filter(row => row.caught).length
-  $('second').textContent = i ? '18:30 – 19:30' : '18:00 – 19:00 ×'
-  $('second').className = i ? 'clash' : 'denied'
-  $('flag').textContent = caught ? 'Overlap caught in ' + caught + ' of ' + trials.length + ' runs' : 'Same start rejected'
-  $('flag').className = caught ? '' : 'good'
-  $('result').textContent = 'In each 500-request run, ' + trials[0].accepted +
-    (i ? ' offers succeeded where only 49 could fit. Two different starts shared a middle unit.' :
-      ' offer succeeded. Checking only start times passed this test and hid the overlap bug.')
-}
-cases.forEach((b,i) => b.onclick = () => compareStarts(i))
-compareStarts(1)
-
-function meter(container, label, value, ratio, detail, warning = false) {
-  const row = document.createElement('div')
-  row.className = 'meter' + (warning ? ' warn' : '')
-  row.innerHTML = '<div class="row"><b></b><strong></strong></div><div class="track"><i></i></div><span></span>'
-  row.querySelector('b').textContent = label
-  row.querySelector('strong').textContent = value
-  if (ratio === null) row.querySelector('.track').remove()
-  else row.querySelector('i').style.width = ratio * 100 + '%'
-  row.querySelector('span').textContent = detail
-  container.append(row)
-}
-const modes = {direct:'Direct', filtered:'Filtered', batch:'Fixed batch', adaptive:'Adaptive'}
-for (const rate of new Set(loads.map(r => r.rate))) $('rate').add(new Option(fmt(rate), rate))
-$('rate').value = '4000'
-function chart() {
-  const rows = loads.filter(r => r.rate === +$('rate').value && r.trial === +$('trial').value)
-  const metric = $('metric').value
-  const get = r => metric === 'commands' ? r.commands.writes + r.commands.reads : r[metric]
-  const max = Math.max(0, ...rows.map(get).filter(Number.isFinite))
-  $('metricLabel').textContent = $('metric').selectedOptions[0].text
-  $('attempts').textContent = fmt(rows[0].offered) + ' offers each'
-  $('bars').replaceChildren()
-  for (const [mode, label] of Object.entries(modes)) {
-    const row = rows.find(r => r.mode === mode)
-    const n = get(row)
-    const score = n === null ? 'p95 unavailable' : metric === 'commands' ? fmt(n) : n.toFixed(2) + ' ms'
-    const detail = n === null ? '\nAdmitted p95 ' + row.p95Ms.toFixed(2) + ' ms' : ''
-    meter($('bars'), label, score, n === null ? null : max ? n/max : 0,
-      fmt(Math.round(row.receivedPerSecond)) + ' replies/s · ' + fmt(row.wins) + ' wins · ' +
-      fmt(row.shed) + ' dropped' + (row.clean ? '' : ' · off target') + detail, !row.clean)
-  }
-  $('hint').textContent = {
-    offeredP95Ms:'Time starts at the scheduled send. Dropped offers rank last. If the 95th percentile is a drop, there is no bar. Admitted p95 covers only requests that got a reply.',
-    winnerP95Ms:'Only accepted reservations count toward this p95. Check dropped offers before comparing strategies.',
-    commands:'Total MongoDB reads and writes for admitted calls. A dropped offer issues no command.'
-  }[metric]
-}
-for (const name of ['rate','trial','metric']) $(name).onchange = chart
-chart()
-
-const {history:past, results, bytes, samplesMs} = availability
-const compare = buttons('#compare')
-const median = values => {
-  const sorted = [...values].sort((a,b) => a-b)
-  const middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle-1] + sorted[middle])/2
-}
-$('reduction').innerHTML = (100 - 100*bytes[1]/bytes[0]).toFixed(1) + '% less<em>calendar data.</em>'
-$('calText').textContent = 'The app fetched court history to show upcoming slots. With ' + fmt(past) +
-  ' past bookings, fetching just the active window kept the same ' + results + ' visible slots.'
-function calendar(i) {
-  select(compare, i)
-  $('samples').replaceChildren()
-  const values = i ? samplesMs.map(median) : bytes
-  values.forEach((n,j) => meter($('samples'), j ? 'Active window' : 'Court history',
-    i ? n.toFixed(1) + ' ms' : fmt(n) + ' bytes', n/values[0],
-    i ? 'Range ' + Math.min(...samplesMs[j]) + ' – ' + Math.max(...samplesMs[j]) + ' ms' : results + ' visible slots'))
-}
-compare.forEach((b,i) => b.onclick = () => calendar(i))
-calendar(0)
-const nav = buttons('nav')
-function navigate() {
-  pause()
-  const i = Math.max(0, nav.findIndex(b => b.getAttribute('aria-controls') === location.hash.slice(1)))
-  select(nav,i)
-  nav.forEach((b,j) => $(b.getAttribute('aria-controls')).hidden = i !== j)
-}
-nav.forEach(b => b.onclick = () => {
-  history.replaceState(null, '', '#' + b.getAttribute('aria-controls'))
-  navigate()
-})
-window.addEventListener('hashchange', navigate)
-navigate()
+const {summary, availability, rebooking, race} = /*ARCHIVE*/
+/*SCRIPT*/
 </script>
 </body>
 </html>
