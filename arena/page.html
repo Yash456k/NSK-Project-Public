@@ -57,6 +57,8 @@ small{color:var(--dim)}
 #grid button[data-kind=protected]{background:#637f3e;border-color:#637f3e;color:white}
 #grid button[data-kind=stale]{background:#191d18;color:#868d81;border-color:#30352d}
 #grid.missing button{background:#2c160e;border-color:#63331d;color:var(--orange)}
+#grid.rebooking button{background:#181b18;border-color:#30352d;color:#81897c}
+#grid.rebooking button.replaced{background:var(--green);border-color:var(--green);color:#182400;font:bold 22px/1 Arial,sans-serif}
 #grid.recovered button{background:var(--green);color:#172207;border-color:var(--green)}
 #grid button:hover,#grid [aria-pressed=true]{outline:1px solid white;outline-offset:2px;transform:translateY(-1px)}
 #grid .divide{margin-top:6px}
@@ -79,7 +81,7 @@ select{font-size:14px;border:1px solid #4b5148;border-radius:8px;padding:7px 10p
 .meter strong{letter-spacing:0;text-transform:none;color:var(--green)}
 .track{background:#222720;margin:9px 0;height:7px;border-radius:2px;overflow:hidden}
 .track i{display:block;height:100%;background:var(--green)}
-.meter span{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.meter span{white-space:pre-line;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
 .warn strong,#flag{color:var(--orange)}
 .warn i{background:repeating-linear-gradient(115deg,#49271d 0 5px,var(--orange) 5px 8px)}
 .note{font-size:14px;color:var(--dim);margin-top:16px;line-height:1.5}
@@ -197,6 +199,7 @@ select{font-size:14px;border:1px solid #4b5148;border-radius:8px;padding:7px 10p
     <small>Guest calendar · Synthetic data</small>
     <div id="samples"></div>
     <figcaption class="note">Ten alternating samples per path, including JSON serialization. Local controller timings exclude browser and network costs. The application change is under review.</figcaption>
+    <p class="note"><strong>Separate private app test.</strong> The public CI recording and verifier cover only the lab. These calendar measurements require the private backend.</p>
   </figure>
 </section>
 <div class="stats">
@@ -209,23 +212,23 @@ select{font-size:14px;border:1px solid #4b5148;border-radius:8px;padding:7px 10p
   <div>One host · Three HTTP workers · Synthetic load · No live traffic</div>
   <div class="links">
     <a href="https://github.com/Yash456k/NSK-Project-Public/actions/runs/48998747256">CI run ↗</a>
-    <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/ad5ce30abb478b3c188bfa2b92710dfa8b8d2160/docs/arena">Method ↗</a>
+    <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/f5c857fc9eabce3f770466a2e7169909bd227e69/docs/arena">Method ↗</a>
     <a id="data" href="records.ndjson.gz" download>Raw run ↓</a>
   </div>
 </footer>
 <noscript>Enable JavaScript to inspect the recorded results. The method and raw data are linked above.</noscript>
 <script>
-const {summary, availability} = /*ARCHIVE*/
+const {summary, availability, rebooking} = /*ARCHIVE*/
 const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-US')
 const buttons = selector => [...document.querySelectorAll(selector + ' button')]
 function select(group, index) {
   group.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
 }
-if (location.protocol === 'file:') {
-  $('data').href = 'https://yash456k.github.io/NSK-Project-Public/records.ndjson.gz'
-} else {
+if (location.hostname === 'yash456k.github.io') {
   $('race').href = 'race.html'
+} else {
+  $('data').href = 'https://yash456k.github.io/NSK-Project-Public/records.ndjson.gz'
 }
 for (const link of document.links) {
   if (link.protocol === 'https:' && !link.hasAttribute('download')) {
@@ -241,17 +244,20 @@ $('recovered').innerHTML = crash.recovered + '<b> / ' + crash.lost + '</b>'
 $('rivals').textContent = crash.rivals
 
 const steps = buttons('.steps')
+const [original, clock, replacement] = rebooking
+const expiredIndex = original.receipt.index
+const receiptNumber = i => String(i + 1).padStart(2,'0')
 const scenes = [
   [crash.lost + ' saved', 'Each tile is one stored outcome, including refusals. Select a tile to inspect the original decision.'],
   [crash.lost + ' lost', 'SIGKILL stopped the worker after commit. Every connection reset while the database kept all the receipts.'],
-  ['Slot rebooked', 'After three minutes on the test clock, an unpaid hold expired. A new player claimed those two units.'],
+  ['Slot rebooked', 'After ' + clock.op.time / 60000 + ' minutes on the test clock, the highlighted hold expired. A new player claimed both units while all original replies were still missing.'],
   [crash.recovered + ' recovered', 'Every retry returned its original receipt. The new booking survived all ' + crash.rivals + ' competing requests.']
 ]
 let cursor = 0, selected = 3, timer
 const tiles = crash.outcomes.map((outcome, i) => {
   const tile = document.createElement('button')
   tile.dataset.kind = outcome
-  tile.setAttribute('aria-label', 'Receipt ' + (i+1) + ', ' + outcome)
+  tile.classList.toggle('replaced', i === expiredIndex)
   tile.onclick = () => { selected = i; inspect() }
   if (i >= 32 && i < 40) tile.className = 'divide'
   $('grid').append(tile)
@@ -259,17 +265,23 @@ const tiles = crash.outcomes.map((outcome, i) => {
 })
 function inspect() {
   select(tiles, selected)
-  $('caption').textContent = 'Receipt ' + String(selected+1).padStart(2,'0') + '  /  ' +
-    crash.outcomes[selected] + (cursor === 3 ? '  ·  exact match' : '  ·  stored decision')
+  const detail = cursor === 2 && selected === expiredIndex
+    ? 'expired → rebooked in revision ' + replacement.receipt.revision
+    : crash.outcomes[selected] + (cursor === 3 ? '  ·  exact match' : '  ·  stored decision')
+  $('caption').textContent = 'Receipt ' + receiptNumber(selected) + '  /  ' + detail
 }
 function showStep(i) {
   cursor = i
   select(steps, i)
   $('phase').textContent = scenes[i][0]
   $('stepNote').textContent = scenes[i][1]
-  $('grid').className = ['', 'missing', 'missing', 'recovered'][i]
+  $('grid').className = ['', 'missing', 'rebooking', 'recovered'][i]
+  if (i === 2) selected = expiredIndex
   tiles.forEach((tile, j) => {
-    tile.textContent = i === 3 ? '✓' : i ? '×' : String(j+1).padStart(2,'0')
+    const changed = i === 2 && j === expiredIndex
+    tile.textContent = changed ? '↻' : i === 3 ? '✓' : i ? '×' : receiptNumber(j)
+    tile.setAttribute('aria-label', 'Receipt ' + (j + 1) + ', ' +
+      (changed ? 'expired and rebooked' : crash.outcomes[j]))
   })
   inspect()
 }
@@ -310,7 +322,8 @@ function meter(container, label, value, ratio, detail, warning = false) {
   row.innerHTML = '<div class="row"><b></b><strong></strong></div><div class="track"><i></i></div><span></span>'
   row.querySelector('b').textContent = label
   row.querySelector('strong').textContent = value
-  row.querySelector('i').style.width = ratio * 100 + '%'
+  if (ratio === null) row.querySelector('.track').remove()
+  else row.querySelector('i').style.width = ratio * 100 + '%'
   row.querySelector('span').textContent = detail
   container.append(row)
 }
@@ -321,7 +334,7 @@ function chart() {
   const rows = loads.filter(r => r.rate === +$('rate').value && r.trial === +$('trial').value)
   const metric = $('metric').value
   const get = r => metric === 'commands' ? r.commands.writes + r.commands.reads : r[metric]
-  const max = Math.max(...rows.map(get))
+  const max = Math.max(0, ...rows.map(get).filter(Number.isFinite))
   $('metricLabel').textContent = $('metric').selectedOptions[0].text
   $('attempts').textContent = fmt(rows[0].offered) + ' offers each'
   $('bars').replaceChildren()
@@ -329,12 +342,13 @@ function chart() {
     const row = rows.find(r => r.mode === mode)
     const n = get(row)
     const score = n === null ? 'p95 unavailable' : metric === 'commands' ? fmt(n) : n.toFixed(2) + ' ms'
-    meter($('bars'), label, score, n === null ? 1 : n/max,
+    const detail = n === null ? '\nAdmitted p95 ' + row.p95Ms.toFixed(2) + ' ms' : ''
+    meter($('bars'), label, score, n === null ? null : max ? n/max : 0,
       fmt(Math.round(row.receivedPerSecond)) + ' replies/s · ' + fmt(row.wins) + ' wins · ' +
-      fmt(row.shed) + ' dropped' + (row.clean ? '' : ' · off target'), !row.clean)
+      fmt(row.shed) + ' dropped' + (row.clean ? '' : ' · off target') + detail, !row.clean)
   }
   $('hint').textContent = {
-    offeredP95Ms:'Time starts at the scheduled send. Dropped offers rank last. A striped row with no finite p95 means too many offers went unanswered.',
+    offeredP95Ms:'Time starts at the scheduled send. Dropped offers rank last. If the 95th percentile is a drop, there is no bar. Admitted p95 covers only requests that got a reply.',
     winnerP95Ms:'Only accepted reservations count toward this p95. Check dropped offers before comparing strategies.',
     commands:'Total MongoDB reads and writes for admitted calls. A dropped offer issues no command.'
   }[metric]
