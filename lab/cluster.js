@@ -21,8 +21,8 @@ async function message(child, data) {
   }
 }
 
-async function start(uri) {
-  const child = fork(new URL('./worker.js', import.meta.url), [], { execArgv: [], env: { NODE_ENV: 'test' } })
+async function start(uri, workerFile) {
+  const child = fork(workerFile, [], { execArgv: [], env: { NODE_ENV: 'test' } })
   const exit = once(child, 'exit')
   try {
     const { port } = await message(child, { uri, pool })
@@ -54,6 +54,7 @@ async function start(uri) {
     return {
       post, exit,
       arm: () => message(child, 'arm'),
+      control: (command) => message(child, command),
       commands: async () => (await message(child, 'reset')).writes,
       close: async () => {
         agent.destroy()
@@ -67,7 +68,7 @@ async function start(uri) {
   }
 }
 
-export async function withCluster(run) {
+export async function withCluster(run, workerFile = new URL('./worker.js', import.meta.url)) {
   const db = await MongoMemoryReplSet.create({
     binary: { version: mongoVersion },
     replSet: { count: 1, ip: loopback, storageEngine: 'wiredTiger' },
@@ -80,7 +81,12 @@ export async function withCluster(run) {
     assert.equal(new URL(uri).hostname, loopback)
     await client.connect()
     const boards = await client.db().createCollection('boards')
-    for (let i = 0; i < workers; i++) servers.push(await start(uri))
+    for (let i = 0; i < workers; i++) servers.push(await start(uri, workerFile))
+
+    async function restart(index) {
+      await servers[index].close()
+      servers[index] = await start(uri, workerFile)
+    }
 
     async function reset(ids) {
       await boards.deleteMany({})
@@ -98,8 +104,7 @@ export async function withCluster(run) {
       assert.equal(lost, 'ECONNRESET', 'Expected a lost response after commit')
       const [, signal] = await victim.exit
       const beforeRetry = await snapshot()
-      await victim.close()
-      servers[0] = await start(uri)
+      await restart(0)
       const retry = await servers[1].post(mode, offer)
       const rival = await servers[0].post(mode, { ...offer, first: 6, id: 2 })
       await counts()
@@ -120,7 +125,7 @@ export async function withCluster(run) {
       const elapsedUs = clock()
       return { plan, receipts, elapsedUs, commands: await counts(), documents: await snapshot() }
     }
-    return await run({ recover, wave })
+    return await run({ recover, wave, servers, restart, db: client.db(), counts })
   } finally {
     await Promise.allSettled(servers.map((server) => server.close()))
     await client.close()
