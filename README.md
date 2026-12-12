@@ -2,15 +2,33 @@
 
 <h1>Nashik Sports Klub</h1>
 
-<p>I built the <a href="https://www.nashiksportsklub.com">booking system</a> for three sports venues in Nashik. Walk-ins and online checkouts compete for the same seven courts. What happens when 500 players want the same hour?</p>
+<p>I built the <a href="https://www.nashiksportsklub.com">booking system</a> for three sports venues in Nashik. Walk-ins and online checkouts compete for the same seven courts. Then I built a lab to see how those reservations could fail.</p>
 
-<a href="docs/lab/README.md"><img src="docs/lab/scoreboard.svg" width="100%" alt="One million synthetic HTTP attempts across two designs. 240,000 accepted reservations, zero double bookings. Batching cut MongoDB reservation commands by 82 percent in the overlapping workload."></a>
-
-**[Explore the experiment](docs/lab/README.md)** · **[Get the replay file](docs/lab/replay.html)** · **[Inspect the run](https://github.com/Yash456k/NSK-Project-Public/actions/runs/48993582663)**
+**[▶ Open NSK Arena](https://yash456k.github.io/NSK-Project-Public/)** · [Race 500 players](https://yash456k.github.io/NSK-Project-Public/race.html) · [Verify the recordings](docs/arena/README.md)
 
 </div>
 
+## What if the server saves a booking and dies before replying?
+
+I killed an HTTP worker after MongoDB committed a batch of 64 decisions. All 64 connections reset. I advanced the test clock three minutes, let a new player take the expired slot, then retried the entire batch alongside 16 rivals. **All 64 retries returned their original receipts. The new booking stayed put.**
+
+[NSK Arena](https://yash456k.github.io/NSK-Project-Public/) replays the crash and three more experiments. It runs in your browser using recorded synthetic data.
+
+- [Break the booking rule](https://yash456k.github.io/NSK-Project-Public/#collision). A deliberately flawed implementation passed the single-slot race. With staggered starts it accepted 97 offers where only 49 could fit. The checker caught the overlap in every trial.
+- [Compare four strategies](https://yash456k.github.io/NSK-Project-Public/#traffic). At 50 offers/s, a fixed batching timer cost about 2 ms. At 4,000 offers/s, adaptive batching kept p95 below 7.1 ms in both three-second trials. See the dropped offers too.
+- [Shrink the calendar](https://yash456k.github.io/NSK-Project-Public/#calendar). In an isolated test of the app backend with 10,000 synthetic past bookings, a proposed query change returned the same 48 visible slots with **99.5% less JSON**.
+
+The [public lab](docs/arena/README.md) also replayed 100,000 hold, confirmation, cancellation, expiry and clock operations. The timing trials use a separate fixed-inventory model on a single GitHub runner. Production traffic and payment processing are outside the experiment.
+
 ## The last slot
+
+<div align="center">
+
+<a href="docs/lab/README.md"><img src="docs/lab/scoreboard.svg" width="100%" alt="One million synthetic HTTP attempts across two designs. 240,000 accepted reservations, zero double bookings. Batching cut MongoDB reservation commands by 82 percent in the overlapping workload."></a>
+
+**[Explore the experiment](docs/lab/README.md)** · **[Play a burst](https://yash456k.github.io/NSK-Project-Public/race.html)** · **[Inspect the run](https://github.com/Yash456k/NSK-Project-Public/actions/runs/48993582663)**
+
+</div>
 
 I built a separate, runnable reservation engine to test one idea. Can three independent Node.js workers send fewer commands to MongoDB without ever promising the same court to two players?
 
@@ -55,8 +73,6 @@ The screenshots come from a local copy running on made-up customers, so no real 
 
 The hard part of a booking site is the last open slot. When a player checks out, the server opens a MongoDB transaction, checks that nothing overlaps the chosen slots, and places a hold on each one before creating the payment order. A hold lasts three minutes, and a scheduled Agenda job clears it if the payment never finishes. A unique index on court and start time also stops two holds on the same slot inside the database itself, and each player can only have one checkout in progress at a time.
 
-I also ran the private checkout controller locally for **20 rounds of 500 contenders** against disposable MongoDB. Each round returned one success and 499 conflicts, with one saved hold, one simulated payment order and one scheduled expiry. This check called the application controller directly with payment and scheduler doubles. It is separate from the public HTTP benchmark.
-
 An [older local checkout run](https://github.com/user-attachments/assets/c0bc6ed0-deea-42ec-bc57-882c974d7e65) had roughly 27 timeouts among 500 attempts. That uncertainty is why the newer checks compare client responses with the saved state. The workloads differ, so the two runs are not a speed comparison.
 
 ## Run the 500-player test
@@ -82,7 +98,7 @@ The first run downloads MongoDB 7.0.24. Tests start a disposable, single-node re
 | Replacement booking | An old payment or timer cannot change the new player’s hold. |
 | Confirmation and expiry together | In each of 20 races, one transition wins and the saved state agrees with it. |
 
-[GitHub Actions](https://github.com/Yash456k/NSK-Project-Public/actions/workflows/inventory.yml) runs these seven checks, the verifier tests and the small HTTP workload on pushes and pull requests. The experiment measures fixed-slot inventory rules. It does not exercise the private HTTP routes, variable-length overlaps, the payment provider or production capacity.
+[GitHub Actions](https://github.com/Yash456k/NSK-Project-Public/actions/workflows/inventory.yml) runs these seven checks, verifier tests and both small HTTP workloads on pushes and pull requests. The seven inventory tests focus on fixed slots. Arena adds variable-length requests and overlapping starts. All public tests use disposable local storage.
 
 ## Built with
 
