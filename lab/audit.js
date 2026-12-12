@@ -8,6 +8,7 @@ export function auditWave(record, expected) {
   assert.deepEqual(plan, expected, 'Missing or out-of-order experiment')
   const requests = offers(plan.scenario, plan.seed)
   assert.equal(receipts.length, size, 'Unresolved or extra HTTP response')
+  assert.equal(new Set(requests.map(({ id }) => id)).size, size, 'Reused id inside a wave')
   assert.equal(commands.length, workers)
   assert(Number.isSafeInteger(elapsedUs) && elapsedUs > 0)
   const boards = new Map(requests.map(({ board }) => [board, { _id: board }]))
@@ -53,6 +54,9 @@ export function auditWave(record, expected) {
     assert(Number.isInteger(value) && value > 0 && value <= sends[i], 'Invalid command count')
     if (plan.mode === 'direct') assert.equal(value, sends[i], 'Missing direct write')
   })
+  if (plan.mode === 'batched' && plan.scenario === 'rush') {
+    assert(commands.reduce((a, b) => a + b) < size, 'Hot-slot batching did no work')
+  }
   return { latencies, wins: winners.size, conflicts: blocked.length }
 }
 
