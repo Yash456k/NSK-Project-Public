@@ -27,7 +27,7 @@ try {
   await withCluster(async (cluster) => {
     for (const seed of [456, 457, 458]) {
       for (const scenario of ['rush', 'mixed']) {
-        report.controls.push(await control(cluster, scenario, seed))
+        report.controls.push(await control(cluster, scenario, seed, save))
       }
     }
     console.log('Verified start-only negative controls')

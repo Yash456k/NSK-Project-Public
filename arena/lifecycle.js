@@ -11,7 +11,7 @@ export function auditBoard(doc, calls) {
   let time = 0, revision = 0, index = 0, latestStart = 0
   const seen = new Map()
   for (const call of calls) {
-    assert(call.start <= call.end)
+    assert(Number.isFinite(call.start) && Number.isFinite(call.end) && call.start <= call.end)
     if (!seen.has(call.op.id)) seen.set(call.op.id, call)
   }
   assert.equal(doc.log.length, seen.size)
@@ -67,7 +67,7 @@ export function auditBoard(doc, calls) {
   assert.deepEqual([...doc.holds].sort((a, b) => a.first - b.first), [...new Set(cells.filter(Boolean))])
 }
 
-function operations(board) {
+export function operations(board) {
   const ops = []
   const add = (kind, fields) => ops.push({ board, id: ops.length, kind, ...fields })
   for (let i = 0; i < 12; i++) add('hold', { first: i * 2, units: 2 })
@@ -183,7 +183,7 @@ export async function recover({ db, servers, restart }, save) {
   assert.deepEqual(after.log.slice(0, batchSize), before.log)
   assert(retries.slice(batchSize).every((r) => r.body.outcome === 'conflict'))
   assert(after.holds.some((h) => h.ref === 65 && h.first === 0 && h.end === 2))
-  await save({ type: 'crash', before, doc: after, calls })
+  await save({ type: 'crash', before, doc: after, calls, signal: 'SIGKILL' })
   return { lost: lost.length, recovered: retries.length - rivals.length, rivals: rivals.length,
     outcomes: before.log.map(({ receipt }) => receipt.outcome) }
 }

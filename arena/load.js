@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { setTimeout as sleep } from 'node:timers/promises'
+import { setImmediate as turn, setTimeout as sleep } from 'node:timers/promises'
 import { auditWave } from '../lab/audit.js'
 import { offers, size } from '../lab/workload.js'
 import { counters } from './lifecycle.js'
 
-export async function control({ db, wave }, scenario, seed) {
+export async function control({ db, wave }, scenario, seed, save) {
   const starts = db.collection('starts')
   await starts.deleteMany({})
   const plan = { scenario, mode: 'startOnly', seed, trial: 0, wave: 0 }
@@ -15,9 +15,25 @@ export async function control({ db, wave }, scenario, seed) {
     for (let i = first; i < first + units; i++) doc['s' + i] = ticket
   }
   assert.equal(record.receipts.filter((r) => r.status === 200).length, stored.length)
-  if (scenario === 'rush') auditWave(record, plan)
-  else assert.throws(() => auditWave(record, plan), /Two winners for the same unit/)
-  return { scenario, seed, accepted: stored.length, caught: scenario !== 'rush' }
+  const result = auditControl(record, plan)
+  await save({ ...record, type: 'control' })
+  return result
+}
+
+export function auditControl(record, plan) {
+  const { scenario, seed } = plan
+  let caught = false
+  try {
+    auditWave(record, plan)
+  } catch (error) {
+    if (!(error instanceof assert.AssertionError) || !error.message.includes('Two winners for the same unit')) throw error
+    caught = true
+  }
+  const accepted = record.receipts.filter((r) => r.status === 200).length
+  assert(record.receipts.every((r) => [200, 409].includes(r.status)))
+  assert.equal(accepted, scenario === 'rush' ? 1 : 97)
+  assert.equal(caught, scenario !== 'rush')
+  return { scenario, seed, accepted, caught }
 }
 
 // Keep sending at the offered rate regardless of previous replies. New boards
@@ -51,7 +67,11 @@ export function auditTraffic({ rate, seconds, seed, records, docs, elapsed, mode
     assert.deepEqual(r.request, requests[i])
     const due = i * 1000 / rate
     assert(r.start >= due && r.start <= elapsed)
-    if (r.shed) { shed++; return }
+    if (r.shed) {
+      assert(!('status' in r) && !('end' in r) && !('body' in r))
+      shed++
+      return
+    }
     assert([200, 409].includes(r.status))
     assert(r.end >= r.start && r.end <= elapsed)
     delays.push(r.start - due)
@@ -78,10 +98,16 @@ export function auditTraffic({ rate, seconds, seed, records, docs, elapsed, mode
   assert(winners.size > 0)
   if (['direct', 'filtered'].includes(mode)) assert.equal(commands.writes, latencies.length)
   assert.equal(commands.reads, mode === 'filtered' ? latencies.length - winners.size : 0)
+  assert(Number.isInteger(commands.writes) && commands.writes > 0 && commands.writes <= latencies.length)
+  const delay = p95(delays)
+  const receivedPerSecond = latencies.length / Math.max(seconds, elapsed / 1000)
   return {
     rate, mode, trial, seconds, offered: records.length, shed,
     wins: winners.size, conflicts: latencies.length - winners.size, commands,
-    p95Ms: p95(latencies), winnerP95Ms: p95(successful), sendDelayP95Ms: p95(delays),
+    p95Ms: p95(latencies), winnerP95Ms: p95(successful), sendDelayP95Ms: delay,
+    // Shed offers have no response. Put them after every finite latency.
+    offeredP95Ms: latencies[Math.ceil(records.length * 0.95) - 1] ?? null,
+    receivedPerSecond, clean: shed === 0 && delay < 10 && receivedPerSecond >= 0.95 * rate,
     elapsedMs: elapsed,
   }
 }
@@ -99,6 +125,7 @@ export async function paced({ servers, db }, plan) {
   let fatal
   for (const [i, request] of requests.entries()) {
     const due = i * 1000 / rate
+    if (i % 32 === 0 && clock() > due) await turn()
     while (clock() < due) await sleep(Math.max(1, Math.floor(due - clock())))
     if (fatal) throw fatal
     const record = { request, start: clock() }
