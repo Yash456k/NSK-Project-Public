@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The last slot · NSK</title>
+<style>
+  :root{color-scheme:light dark;--ink:var(--foreground,light-dark(#14251c,#eff4ed));--dim:color-mix(in srgb,var(--ink) 75%,transparent);--edge:color-mix(in srgb,var(--ink) 20%,transparent);--win:light-dark(#37833c,#bcf864);--loss:light-dark(#657e97,#768ea8);--idle:light-dark(#dce4e2,#303735)}
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);font:14px/1.45 var(--font-sans,system-ui,sans-serif)}
+  main{max-width:780px;margin:0 auto}
+  .standalone main{width:calc(100% - 32px);margin:22px auto}
+  p{margin:8px 0;color:var(--dim)}
+  h2{font-size:20px;letter-spacing:-.4px;margin:8px 0}
+  section{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--edge)}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  button{font:inherit;font-weight:600;cursor:pointer;background:transparent;color:inherit;padding:6px 12px;border:1px solid var(--edge);border-radius:8px}
+  button[aria-pressed=true]{background:var(--ink);color:var(--background,light-dark(white,#101811));border-color:transparent}
+  button:hover{border-color:var(--win)}
+  .mono,output,td{font-variant-numeric:tabular-nums}
+  .label{font-size:13px;color:var(--dim)}
+  .tracks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .board{display:grid;grid-template-columns:repeat(25,1fr);gap:2px;aspect-ratio:25/16;margin:9px 0;border-radius:4px;overflow:hidden}
+  .board i{background:var(--idle)}
+  .board .yes,.win{background:var(--win)}
+  .board .no,.loss{background:var(--loss)}
+  .key{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+  .pending{background:var(--idle)}
+  .name{display:flex;justify-content:space-between;align-items:baseline;gap:4px;flex-wrap:wrap}
+  .name strong{font-size:17px}
+  input{flex:1;min-width:60px;accent-color:var(--win);cursor:pointer}
+  output{min-width:84px;text-align:right}
+  table{width:100%;border-collapse:collapse;font-size:13px;text-align:right}
+  td,th{padding:5px 0 5px 5px;border-bottom:1px solid var(--edge)}
+  th:first-child{text-align:left;padding-left:0}
+  .bar{display:block;height:8px;border-radius:2px;margin-top:3px;min-width:1px}
+  #play{min-width:82px}
+  @media(max-width:500px){.tracks{gap:9px}.board{gap:1px}button{padding:6px 8px;font-size:12px}.row{gap:5px}table{font-size:12px}.name strong{font-size:14px}.label{font-size:11px}}
+</style>
+<body class="standalone">
+<main>
+  <h2>500 simulated players at the booking window</h2>
+  <div class="row" role="group" aria-label="Workload">
+    <button data-case="rush">One slot</button>
+    <button data-case="mixed">Overlapping slots</button>
+    <button data-case="spread">All slots open</button>
+  </div>
+  <p id="scenario"></p>
+  <div class="row label">
+    <span><i class="key win"></i>Accepted</span>
+    <span><i class="key loss"></i>Conflict</span>
+    <span><i class="key pending"></i>Awaiting response</span>
+  </div>
+  <div class="tracks">
+    <div><div class="name"><strong>Direct</strong><span class="mono" id="direct-count"></span></div>
+      <div id="direct" class="board" aria-hidden="true"></div><div class="label mono" id="direct-result"></div></div>
+    <div><div class="name"><strong>Batched</strong><span class="mono" id="batched-count"></span></div>
+      <div id="batched" class="board" aria-hidden="true"></div><div class="label mono" id="batched-result"></div></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="play">Replay</button>
+    <input id="time" type="range" min="0" step="1" aria-label="Elapsed microseconds in this burst">
+    <output id="elapsed" for="time"></output>
+  </div>
+  <p class="label">Each square is the same request on both sides, in dispatch order. Replay slows down the first measured burst of trial 1. Drag the slider to inspect a moment.</p>
+  <section>
+    <h2>All trials for this workload</h2>
+    <div class="tracks">
+      <div><div class="name"><span>Direct</span><strong id="direct-cmd"></strong></div><i class="bar loss"></i></div>
+      <div><div class="name"><span>Batched</span><strong id="batched-cmd"></strong></div><i id="batched-bar" class="bar win"></i></div>
+    </div>
+    <p id="difference"></p>
+    <table aria-label="Client response times in milliseconds">
+      <thead><tr><th>Time (ms)</th><th>p50</th><th>p95</th><th>p99</th><th>Wins p95</th></tr></thead>
+      <tbody id="metrics"></tbody>
+    </table>
+    <p class="label">Three Node.js workers and one MongoDB replica-set member on the same host. Latency includes conflicts and accepted requests. The last column isolates successful reservations. Payments and public network time are excluded.</p>
+  </section>
+</main>
+<script>
+  const { rows, samples } = /*DATA*/
+  const el = (id) => document.getElementById(id)
+  const cases = {
+    rush: 'All 500 players ask for the same hour. Only one can win.',
+    mixed: 'Half chase one hour. The other 250 compete for overlapping times on six courts. Exactly 49 reservations can fit.',
+    spread: 'Every player requests a different half hour. All 500 must succeed.',
+  }
+  const modes = ['direct', 'batched']
+  const time = el('time')
+  const play = el('play')
+  const ms = (us) => (us / 1000).toFixed(1)
+  let scenario, frame
+  for (const mode of modes) {
+    for (let i = 0; i < 500; i++) el(mode).append(document.createElement('i'))
+  }
+  function draw() {
+    const now = Number(time.value)
+    el('elapsed').textContent = ms(now) + ' ms'
+    for (const mode of modes) {
+      let accepted = 0, conflicts = 0
+      const tiles = el(mode).children
+      samples[scenario + '/' + mode].forEach(([,end,status,board,first,units], i) => {
+        const done = now >= end
+        const won = status === 200
+        const state = done ? (won ? 'yes' : 'no') : ''
+        if (tiles[i].className !== state) tiles[i].className = state
+        if (!tiles[i].title) tiles[i].title = `Court-day ${board + 1}, blocks ${first + 1}–${first + units} · HTTP ${status} at ${ms(end)} ms`
+        if (done && won) accepted++
+        if (done && !won) conflicts++
+      })
+      el(mode + '-count').textContent = (accepted + conflicts) + ' / 500'
+      el(mode + '-result').textContent = `${accepted} accepted · ${conflicts} conflicts`
+    }
+  }
+  function pause() {
+    cancelAnimationFrame(frame)
+    frame = null
+    play.textContent = Number(time.value) >= Number(time.max) ? 'Replay' : 'Play'
+  }
+  function select(key) {
+    scenario = key
+    document.querySelectorAll('[data-case]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.case === key))
+    el('scenario').textContent = cases[key]
+    time.max = Math.max(...modes.flatMap((m) => samples[key + '/' + m].map((r) => r[1])))
+    time.value = time.max
+    pause()
+    document.querySelectorAll('.board i').forEach((tile) => tile.removeAttribute('title'))
+    const [a,b] = modes.map((mode) => rows.find((row) => row.mode === mode && row.scenario === key))
+    el('metrics').replaceChildren()
+    for (const row of [a,b]) {
+      el(row.mode + '-cmd').textContent = row.commands.toLocaleString('en-US')
+      const tr = el('metrics').insertRow()
+      const title = document.createElement('th')
+      title.textContent = row.mode === 'direct' ? 'Direct' : 'Batched'
+      tr.append(title)
+      const { p50, p95, p99 } = row.latencyUs
+      for (const n of [p50,p95,p99,row.winnerUs.p95]) tr.insertCell().textContent = ms(n)
+    }
+    el('batched-bar').style.width = 100 * b.commands / a.commands + '%'
+    el('difference').textContent = `${(100 * (1 - b.commands / a.commands)).toFixed(1)}% fewer MongoDB reservation commands for the same ${a.calls.toLocaleString('en-US')} requests per design.`
+    draw()
+  }
+  play.onclick = () => {
+    if (frame) return pause()
+    const start = time.value === time.max ? 0 : Number(time.value)
+    const origin = performance.now()
+    play.textContent = 'Pause'
+    function tick(t) {
+      time.value = start + (t - origin) / 4000 * Number(time.max)
+      draw()
+      if (time.value === time.max) return pause()
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+  }
+  time.oninput = () => { pause(); draw() }
+  document.querySelectorAll('[data-case]').forEach((b) => { b.onclick = () => select(b.dataset.case) })
+  select('mixed')
+</script>
+</body>
+</html>

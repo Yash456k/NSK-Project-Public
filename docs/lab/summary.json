@@ -1,0 +1,735 @@
+{
+  "header": {
+    "format": 1,
+    "profile": "million",
+    "seed": 456,
+    "revision": "71b2cd54c1748cd524231e42ec6c32577a25ba9e",
+    "started": "2026-12-12T15:48:06.300Z",
+    "node": "v22.23.5",
+    "mongo": "7.0.24",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpus": 4,
+    "memoryMiB": 15989,
+    "workers": 3,
+    "pool": 16,
+    "batchSize": 64,
+    "windowMs": 2
+  },
+  "footer": {
+    "finished": "2026-12-12T15:51:30.252Z",
+    "count": 1000000
+  },
+  "recovery": {
+    "direct": {
+      "mode": "direct",
+      "signal": "SIGKILL",
+      "lost": "ECONNRESET",
+      "beforeRetry": [
+        {
+          "_id": 0,
+          "s5": "1/5/2",
+          "s6": "1/5/2"
+        }
+      ],
+      "retry": {
+        "status": 200,
+        "body": {
+          "ticket": "1/5/2"
+        }
+      },
+      "rival": {
+        "status": 409,
+        "body": {
+          "blocked": 6
+        }
+      },
+      "afterRetry": [
+        {
+          "_id": 0,
+          "s5": "1/5/2",
+          "s6": "1/5/2"
+        }
+      ]
+    },
+    "batched": {
+      "mode": "batched",
+      "signal": "SIGKILL",
+      "lost": "ECONNRESET",
+      "beforeRetry": [
+        {
+          "_id": 0,
+          "s5": "1/5/2",
+          "s6": "1/5/2"
+        }
+      ],
+      "retry": {
+        "status": 200,
+        "body": {
+          "ticket": "1/5/2"
+        }
+      },
+      "rival": {
+        "status": 409,
+        "body": {
+          "blocked": 6
+        }
+      },
+      "afterRetry": [
+        {
+          "_id": 0,
+          "s5": "1/5/2",
+          "s6": "1/5/2"
+        }
+      ]
+    }
+  },
+  "rows": [
+    {
+      "scenario": "rush",
+      "mode": "direct",
+      "calls": 200000,
+      "wins": 400,
+      "conflicts": 199600,
+      "commands": 200000,
+      "elapsedUs": 49801228,
+      "latencyUs": {
+        "p50": 80213,
+        "p95": 117279,
+        "p99": 164431
+      },
+      "winnerUs": {
+        "p50": 33486,
+        "p95": 56583,
+        "p99": 70515
+      },
+      "conflictUs": {
+        "p50": 80293,
+        "p95": 117309,
+        "p99": 164527
+      },
+      "trials": [
+        {
+          "calls": 50000,
+          "wins": 100,
+          "conflicts": 49900,
+          "commands": 50000,
+          "elapsedUs": 14150716,
+          "latencyUs": {
+            "p50": 87981,
+            "p95": 154016,
+            "p99": 207615
+          },
+          "winnerUs": {
+            "p50": 39142,
+            "p95": 65101,
+            "p99": 82644
+          },
+          "conflictUs": {
+            "p50": 88079,
+            "p95": 154264,
+            "p99": 207618
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 100,
+          "conflicts": 49900,
+          "commands": 50000,
+          "elapsedUs": 11829471,
+          "latencyUs": {
+            "p50": 76415,
+            "p95": 108265,
+            "p99": 116299
+          },
+          "winnerUs": {
+            "p50": 32597,
+            "p95": 44357,
+            "p99": 49704
+          },
+          "conflictUs": {
+            "p50": 76485,
+            "p95": 108269,
+            "p99": 116306
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 100,
+          "conflicts": 49900,
+          "commands": 50000,
+          "elapsedUs": 11945153,
+          "latencyUs": {
+            "p50": 78702,
+            "p95": 110128,
+            "p99": 116424
+          },
+          "winnerUs": {
+            "p50": 33885,
+            "p95": 54436,
+            "p99": 58531
+          },
+          "conflictUs": {
+            "p50": 78795,
+            "p95": 110138,
+            "p99": 116427
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 100,
+          "conflicts": 49900,
+          "commands": 50000,
+          "elapsedUs": 11875888,
+          "latencyUs": {
+            "p50": 78881,
+            "p95": 109712,
+            "p99": 117120
+          },
+          "winnerUs": {
+            "p50": 32734,
+            "p95": 50510,
+            "p99": 66747
+          },
+          "conflictUs": {
+            "p50": 78998,
+            "p95": 109717,
+            "p99": 117120
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "rush",
+      "mode": "batched",
+      "calls": 200000,
+      "wins": 400,
+      "conflicts": 199600,
+      "commands": 8412,
+      "elapsedUs": 19675989,
+      "latencyUs": {
+        "p50": 33824,
+        "p95": 43312,
+        "p99": 56164
+      },
+      "winnerUs": {
+        "p50": 28608,
+        "p95": 36259,
+        "p99": 44275
+      },
+      "conflictUs": {
+        "p50": 33838,
+        "p95": 43316,
+        "p99": 56185
+      },
+      "trials": [
+        {
+          "calls": 50000,
+          "wins": 100,
+          "conflicts": 49900,
+          "commands": 2048,
+          "elapsedUs": 5225706,
+          "latencyUs": {
+            "p50": 35518,
+            "p95": 51870,
+            "p99": 69822
+          },
+          "winnerUs": {
+            "p50": 29824,
+            "p95": 42333,
+            "p99": 54109
+          },
+          "conflictUs": {
+            "p50": 35523,
+            "p95": 51881,
+            "p99": 69850
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 100,
+          "conflicts": 49900,
+          "commands": 2101,
+          "elapsedUs": 4759997,
+          "latencyUs": {
+            "p50": 32686,
+            "p95": 40801,
+            "p99": 43713
+          },
+          "winnerUs": {
+            "p50": 27935,
+            "p95": 34219,
+            "p99": 36957
+          },
+          "conflictUs": {
+            "p50": 32697,
+            "p95": 40805,
+            "p99": 43714
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 100,
+          "conflicts": 49900,
+          "commands": 2114,
+          "elapsedUs": 4855548,
+          "latencyUs": {
+            "p50": 33566,
+            "p95": 41658,
+            "p99": 45039
+          },
+          "winnerUs": {
+            "p50": 27780,
+            "p95": 33897,
+            "p99": 34964
+          },
+          "conflictUs": {
+            "p50": 33576,
+            "p95": 41660,
+            "p99": 45040
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 100,
+          "conflicts": 49900,
+          "commands": 2149,
+          "elapsedUs": 4834738,
+          "latencyUs": {
+            "p50": 33556,
+            "p95": 41539,
+            "p99": 44425
+          },
+          "winnerUs": {
+            "p50": 28599,
+            "p95": 33686,
+            "p99": 35169
+          },
+          "conflictUs": {
+            "p50": 33569,
+            "p95": 41543,
+            "p99": 44427
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "mode": "direct",
+      "calls": 200000,
+      "wins": 19600,
+      "conflicts": 180400,
+      "commands": 200000,
+      "elapsedUs": 49452590,
+      "latencyUs": {
+        "p50": 80727,
+        "p95": 115121,
+        "p99": 127493
+      },
+      "winnerUs": {
+        "p50": 46100,
+        "p95": 79363,
+        "p99": 95465
+      },
+      "conflictUs": {
+        "p50": 84591,
+        "p95": 115826,
+        "p99": 128148
+      },
+      "trials": [
+        {
+          "calls": 50000,
+          "wins": 4900,
+          "conflicts": 45100,
+          "commands": 50000,
+          "elapsedUs": 12680853,
+          "latencyUs": {
+            "p50": 82351,
+            "p95": 121690,
+            "p99": 135180
+          },
+          "winnerUs": {
+            "p50": 48523,
+            "p95": 82781,
+            "p99": 98477
+          },
+          "conflictUs": {
+            "p50": 86389,
+            "p95": 122973,
+            "p99": 135993
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 4900,
+          "conflicts": 45100,
+          "commands": 50000,
+          "elapsedUs": 12232553,
+          "latencyUs": {
+            "p50": 79133,
+            "p95": 114012,
+            "p99": 125719
+          },
+          "winnerUs": {
+            "p50": 44352,
+            "p95": 78092,
+            "p99": 91889
+          },
+          "conflictUs": {
+            "p50": 83166,
+            "p95": 114635,
+            "p99": 127141
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 4900,
+          "conflicts": 45100,
+          "commands": 50000,
+          "elapsedUs": 12367825,
+          "latencyUs": {
+            "p50": 81739,
+            "p95": 114924,
+            "p99": 121550
+          },
+          "winnerUs": {
+            "p50": 46957,
+            "p95": 80048,
+            "p99": 97481
+          },
+          "conflictUs": {
+            "p50": 85718,
+            "p95": 115357,
+            "p99": 121820
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 4900,
+          "conflicts": 45100,
+          "commands": 50000,
+          "elapsedUs": 12171359,
+          "latencyUs": {
+            "p50": 79632,
+            "p95": 112453,
+            "p99": 119369
+          },
+          "winnerUs": {
+            "p50": 44543,
+            "p95": 76859,
+            "p99": 91541
+          },
+          "conflictUs": {
+            "p50": 83418,
+            "p95": 112965,
+            "p99": 119750
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "mode": "batched",
+      "calls": 200000,
+      "wins": 19600,
+      "conflicts": 180400,
+      "commands": 35963,
+      "elapsedUs": 24764491,
+      "latencyUs": {
+        "p50": 46178,
+        "p95": 58066,
+        "p99": 63197
+      },
+      "winnerUs": {
+        "p50": 38398,
+        "p95": 53338,
+        "p99": 58605
+      },
+      "conflictUs": {
+        "p50": 46750,
+        "p95": 58313,
+        "p99": 63381
+      },
+      "trials": [
+        {
+          "calls": 50000,
+          "wins": 4900,
+          "conflicts": 45100,
+          "commands": 8860,
+          "elapsedUs": 6207400,
+          "latencyUs": {
+            "p50": 45909,
+            "p95": 60299,
+            "p99": 66148
+          },
+          "winnerUs": {
+            "p50": 37170,
+            "p95": 55835,
+            "p99": 59883
+          },
+          "conflictUs": {
+            "p50": 46449,
+            "p95": 60633,
+            "p99": 66663
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 4900,
+          "conflicts": 45100,
+          "commands": 9127,
+          "elapsedUs": 6163189,
+          "latencyUs": {
+            "p50": 45966,
+            "p95": 56991,
+            "p99": 60186
+          },
+          "winnerUs": {
+            "p50": 38178,
+            "p95": 51707,
+            "p99": 55910
+          },
+          "conflictUs": {
+            "p50": 46560,
+            "p95": 57177,
+            "p99": 60381
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 4900,
+          "conflicts": 45100,
+          "commands": 9001,
+          "elapsedUs": 6290974,
+          "latencyUs": {
+            "p50": 47298,
+            "p95": 58105,
+            "p99": 63395
+          },
+          "winnerUs": {
+            "p50": 39871,
+            "p95": 53718,
+            "p99": 60199
+          },
+          "conflictUs": {
+            "p50": 47820,
+            "p95": 58316,
+            "p99": 63486
+          }
+        },
+        {
+          "calls": 50000,
+          "wins": 4900,
+          "conflicts": 45100,
+          "commands": 8975,
+          "elapsedUs": 6102928,
+          "latencyUs": {
+            "p50": 45664,
+            "p95": 56353,
+            "p99": 61596
+          },
+          "winnerUs": {
+            "p50": 38234,
+            "p95": 51899,
+            "p99": 56285
+          },
+          "conflictUs": {
+            "p50": 46202,
+            "p95": 56669,
+            "p99": 61861
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "spread",
+      "mode": "direct",
+      "calls": 100000,
+      "wins": 100000,
+      "conflicts": 0,
+      "commands": 100000,
+      "elapsedUs": 28034566,
+      "latencyUs": {
+        "p50": 87606,
+        "p95": 129866,
+        "p99": 148038
+      },
+      "winnerUs": {
+        "p50": 87606,
+        "p95": 129866,
+        "p99": 148038
+      },
+      "conflictUs": null,
+      "trials": [
+        {
+          "calls": 25000,
+          "wins": 25000,
+          "conflicts": 0,
+          "commands": 25000,
+          "elapsedUs": 6980795,
+          "latencyUs": {
+            "p50": 86595,
+            "p95": 128690,
+            "p99": 146442
+          },
+          "winnerUs": {
+            "p50": 86595,
+            "p95": 128690,
+            "p99": 146442
+          },
+          "conflictUs": null
+        },
+        {
+          "calls": 25000,
+          "wins": 25000,
+          "conflicts": 0,
+          "commands": 25000,
+          "elapsedUs": 7008387,
+          "latencyUs": {
+            "p50": 86039,
+            "p95": 128800,
+            "p99": 143262
+          },
+          "winnerUs": {
+            "p50": 86039,
+            "p95": 128800,
+            "p99": 143262
+          },
+          "conflictUs": null
+        },
+        {
+          "calls": 25000,
+          "wins": 25000,
+          "conflicts": 0,
+          "commands": 25000,
+          "elapsedUs": 6931099,
+          "latencyUs": {
+            "p50": 85352,
+            "p95": 129289,
+            "p99": 150581
+          },
+          "winnerUs": {
+            "p50": 85352,
+            "p95": 129289,
+            "p99": 150581
+          },
+          "conflictUs": null
+        },
+        {
+          "calls": 25000,
+          "wins": 25000,
+          "conflicts": 0,
+          "commands": 25000,
+          "elapsedUs": 7114285,
+          "latencyUs": {
+            "p50": 93035,
+            "p95": 131810,
+            "p99": 150280
+          },
+          "winnerUs": {
+            "p50": 93035,
+            "p95": 131810,
+            "p99": 150280
+          },
+          "conflictUs": null
+        }
+      ]
+    },
+    {
+      "scenario": "spread",
+      "mode": "batched",
+      "calls": 100000,
+      "wins": 100000,
+      "conflicts": 0,
+      "commands": 40757,
+      "elapsedUs": 16980054,
+      "latencyUs": {
+        "p50": 65494,
+        "p95": 82710,
+        "p99": 91634
+      },
+      "winnerUs": {
+        "p50": 65494,
+        "p95": 82710,
+        "p99": 91634
+      },
+      "conflictUs": null,
+      "trials": [
+        {
+          "calls": 25000,
+          "wins": 25000,
+          "conflicts": 0,
+          "commands": 10288,
+          "elapsedUs": 4266395,
+          "latencyUs": {
+            "p50": 64112,
+            "p95": 82737,
+            "p99": 94562
+          },
+          "winnerUs": {
+            "p50": 64112,
+            "p95": 82737,
+            "p99": 94562
+          },
+          "conflictUs": null
+        },
+        {
+          "calls": 25000,
+          "wins": 25000,
+          "conflicts": 0,
+          "commands": 10014,
+          "elapsedUs": 4186080,
+          "latencyUs": {
+            "p50": 64415,
+            "p95": 82112,
+            "p99": 92171
+          },
+          "winnerUs": {
+            "p50": 64415,
+            "p95": 82112,
+            "p99": 92171
+          },
+          "conflictUs": null
+        },
+        {
+          "calls": 25000,
+          "wins": 25000,
+          "conflicts": 0,
+          "commands": 10111,
+          "elapsedUs": 4176545,
+          "latencyUs": {
+            "p50": 64554,
+            "p95": 80146,
+            "p99": 86140
+          },
+          "winnerUs": {
+            "p50": 64554,
+            "p95": 80146,
+            "p99": 86140
+          },
+          "conflictUs": null
+        },
+        {
+          "calls": 25000,
+          "wins": 25000,
+          "conflicts": 0,
+          "commands": 10344,
+          "elapsedUs": 4351034,
+          "latencyUs": {
+            "p50": 68824,
+            "p95": 84629,
+            "p99": 91614
+          },
+          "winnerUs": {
+            "p50": 68824,
+            "p95": 84629,
+            "p99": 91614
+          },
+          "conflictUs": null
+        }
+      ]
+    }
+  ],
+  "sha256": "65c9f43ab68ca6e78bd7ca6eb6a03b3cc9e986ab882655d0d974f8775adf7552"
+}

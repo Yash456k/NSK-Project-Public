@@ -1,8 +1,7 @@
+import { batchSize, windowMs } from './workload.js'
+
 // One board represents one court on one day, split into 24 half hours.
 // Ownership is monotonic for one opening. Cancellations require a new epoch.
-export const batchSize = 64
-export const windowMs = 2
-
 export function valid(request) {
   if (!request) return false
   const { board, first, units, id } = request

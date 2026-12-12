@@ -1,6 +1,9 @@
 export const size = 500
 export const workers = 3
 export const pool = 16
+export const mongoVersion = '7.0.24'
+export const batchSize = 64
+export const windowMs = 2
 export const scenarios = ['rush', 'mixed', 'spread']
 export const perWave = { rush: 1, mixed: 49, spread: 500 }
 export const profiles = {

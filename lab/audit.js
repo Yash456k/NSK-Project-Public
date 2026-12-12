@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { offers, perWave, size, workers } from './workload.js'
+import { batchSize, offers, perWave, size, workers } from './workload.js'
 
 // Independent of the write path. Reconstruct the entire expected board from
 // HTTP receipts, then prove that each refusal names a real, conflicting winner.
@@ -51,7 +51,8 @@ export function auditWave(record, expected) {
   assert.deepEqual(documents, [...boards.values()].sort((a, b) => a._id - b._id),
     'Database and receipts disagree (lost, partial or orphaned reservation)')
   commands.forEach((value, i) => {
-    assert(Number.isInteger(value) && value > 0 && value <= sends[i], 'Invalid command count')
+    assert(Number.isInteger(value) && value >= Math.ceil(sends[i] / batchSize) && value <= sends[i],
+      'Invalid command count')
     if (plan.mode === 'direct') assert.equal(value, sends[i], 'Missing direct write')
   })
   if (plan.mode === 'batched' && plan.scenario === 'rush') {

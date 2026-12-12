@@ -4,7 +4,7 @@ import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { createGunzip } from 'node:zlib'
 import { auditRecovery, auditWave } from './audit.js'
-import { pool, profiles, scenarios, schedule, size, workers } from './workload.js'
+import { batchSize, mongoVersion, pool, profiles, scenarios, schedule, size, windowMs, workers } from './workload.js'
 
 // Nearest-rank percentiles from individual requests. Never average percentiles.
 function tails(samples) {
@@ -25,7 +25,7 @@ function summary(rows) {
   }
 }
 
-export async function replay(records) {
+export async function replay(records, observe) {
   const iterator = records[Symbol.asyncIterator]()
   const next = async () => {
     const { done, value } = await iterator.next()
@@ -38,6 +38,9 @@ export async function replay(records) {
   assert(Number.isSafeInteger(header.seed) && header.seed >= 0 && header.seed <= 0xffffffff)
   assert.equal(header.workers, workers)
   assert.equal(header.pool, pool)
+  assert.equal(header.batchSize, batchSize)
+  assert.equal(header.windowMs, windowMs)
+  assert.equal(header.mongo, mongoVersion)
   const recovery = {}
   for (const mode of ['direct', 'batched']) {
     const record = await next()
@@ -48,6 +51,7 @@ export async function replay(records) {
   for (const plan of schedule(header.profile, header.seed)) {
     const record = await next()
     const { wins, conflicts, latencies } = auditWave(record, plan)
+    observe?.(record)
     results.push({
       ...plan, wins, conflicts, latencies, elapsedUs: record.elapsedUs,
       commands: record.commands.reduce((a, b) => a + b),
@@ -70,7 +74,7 @@ export async function replay(records) {
   return { header, footer, recovery, rows }
 }
 
-export async function verify(file) {
+export async function verify(file, observe) {
   const hash = createHash('sha256')
   const source = createReadStream(file)
   const unzip = createGunzip()
@@ -78,7 +82,7 @@ export async function verify(file) {
   source.on('error', (error) => unzip.destroy(error))
   const lines = createInterface({ input: source.pipe(unzip), crlfDelay: Infinity })
   try {
-    const report = await replay(lines)
+    const report = await replay(lines, observe)
     return { ...report, sha256: hash.digest('hex') }
   } finally {
     lines.close()

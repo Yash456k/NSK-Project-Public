@@ -6,9 +6,8 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import { auditRecovery, auditWave } from './audit.js'
-import { mongoVersion, withCluster } from './cluster.js'
-import { batchSize, windowMs } from './inventory.js'
-import { pool, profiles, schedule, workers } from './workload.js'
+import { withCluster } from './cluster.js'
+import { batchSize, mongoVersion, pool, profiles, schedule, windowMs, workers } from './workload.js'
 
 function revision() {
   try {

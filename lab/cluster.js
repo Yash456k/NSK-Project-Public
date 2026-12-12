@@ -4,10 +4,9 @@ import { once } from 'node:events'
 import { Agent, request } from 'node:http'
 import { MongoClient } from 'mongodb'
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core'
-import { offers, pool, size, workers } from './workload.js'
+import { mongoVersion, offers, pool, size, workers } from './workload.js'
 
 const loopback = '127.0.0.1'
-export const mongoVersion = '7.0.24'
 
 async function message(child, data) {
   const abort = new AbortController()
@@ -96,6 +95,7 @@ export async function withCluster(run) {
       const victim = servers[0]
       await victim.arm()
       const lost = await victim.post(mode, offer).then(() => assert.fail('Unexpected ACK'), (e) => e.code)
+      assert.equal(lost, 'ECONNRESET', 'Expected a lost response after commit')
       const [, signal] = await victim.exit
       const beforeRetry = await snapshot()
       await victim.close()
