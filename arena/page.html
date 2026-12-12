@@ -171,7 +171,7 @@ select{font-size:14px;border:1px solid #4b5148;border-radius:8px;padding:7px 10p
 <section id="traffic" class="scene" hidden>
   <div>
     <div class="tag">Fixed inventory · Loopback HTTP</div>
-    <h2>Turn up<em>the arrivals.</em></h2>
+    <h2>Turn up<em>the traffic.</em></h2>
     <p>Send requests on a clock, even when earlier ones are waiting. Compare four strategies over three seconds. At 500 in flight, the client drops new offers.</p>
     <div class="row controls">
       <label>Offered per second<select id="rate"></select></label>
@@ -183,7 +183,7 @@ select{font-size:14px;border:1px solid #4b5148;border-radius:8px;padding:7px 10p
   <figure class="screen">
     <div class="row"><small id="metricLabel"></small><small id="attempts"></small></div>
     <div id="bars" aria-live="polite"></div>
-    <figcaption class="note">Direct writes one pipeline per offer. Filtered reads after a write miss. Fixed waits up to a 2 ms timer. Adaptive skips the timer on an idle court.</figcaption>
+    <figcaption class="note">Direct sends one update per offer. Filtered reads after a write miss. Fixed groups requests on a 2 ms timer. Adaptive skips that timer on an idle court.</figcaption>
   </figure>
 </section>
 <section id="calendar" class="scene" hidden>
@@ -209,7 +209,7 @@ select{font-size:14px;border:1px solid #4b5148;border-radius:8px;padding:7px 10p
   <div>One host · Three HTTP workers · Synthetic load · No live traffic</div>
   <div class="links">
     <a href="https://github.com/Yash456k/NSK-Project-Public/actions/runs/48998747256">CI run ↗</a>
-    <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/feat/nsk-arena/docs/arena">Method ↗</a>
+    <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/ad5ce30abb478b3c188bfa2b92710dfa8b8d2160/docs/arena">Method ↗</a>
     <a id="data" href="records.ndjson.gz" download>Raw run ↓</a>
   </div>
 </footer>
@@ -346,7 +346,8 @@ const {history:past, results, bytes, samplesMs} = availability
 const compare = buttons('#compare')
 const median = values => {
   const sorted = [...values].sort((a,b) => a-b)
-  return (sorted[4] + sorted[5])/2
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle-1] + sorted[middle])/2
 }
 $('reduction').innerHTML = (100 - 100*bytes[1]/bytes[0]).toFixed(1) + '% less<em>calendar data.</em>'
 $('calText').textContent = 'The app fetched court history to show upcoming slots. With ' + fmt(past) +
