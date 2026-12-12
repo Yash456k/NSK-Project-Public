@@ -4,6 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "arena": "node arena/run.js",
+    "arena:verify": "node arena/verify.js",
+    "arena:build": "node arena/build.js",
     "lab": "node lab/cli.js run",
     "lab:verify": "node lab/cli.js verify"
   },

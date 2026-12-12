@@ -1,0 +1,43 @@
+[
+  {
+    "op": {
+      "board": 5000,
+      "id": 0,
+      "kind": "hold",
+      "first": 0,
+      "units": 2
+    },
+    "receipt": {
+      "revision": 1,
+      "index": 0,
+      "outcome": "held"
+    }
+  },
+  {
+    "op": {
+      "board": 5000,
+      "id": 64,
+      "kind": "tick",
+      "time": 180000
+    },
+    "receipt": {
+      "revision": 2,
+      "index": 0,
+      "outcome": "advanced"
+    }
+  },
+  {
+    "op": {
+      "board": 5000,
+      "id": 65,
+      "kind": "hold",
+      "first": 0,
+      "units": 2
+    },
+    "receipt": {
+      "revision": 3,
+      "index": 0,
+      "outcome": "held"
+    }
+  }
+]

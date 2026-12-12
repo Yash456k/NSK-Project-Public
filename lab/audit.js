@@ -18,7 +18,7 @@ export function auditWave(record, expected) {
   const latencies = []
   for (const [i, receipt] of receipts.entries()) {
     const request = requests[i]
-    const { board, first, units, id } = request
+    const { first, units, id } = request
     const { worker, startUs, endUs, status, body } = receipt
     assert.deepEqual(receipt.request, request, 'Request does not match the seed')
     assert.equal(worker, i % workers)
@@ -36,10 +36,21 @@ export function auditWave(record, expected) {
     const key = `${id}/${first}/${units}`
     assert.deepEqual(body, { ticket: key }, 'Receipt belongs to another request')
     winners.set(key, startUs)
+  }
+  // Validate the entire stream before the expected overlap in a negative
+  // control can short-circuit the ownership check.
+  commands.forEach((value, i) => {
+    assert(Number.isInteger(value) && value >= Math.ceil(sends[i] / batchSize) && value <= sends[i],
+      'Invalid command count')
+    if (plan.mode === 'direct' || plan.mode === 'startOnly') assert.equal(value, sends[i], 'Missing direct write')
+  })
+  for (const { request, status, body } of receipts) {
+    if (status !== 200) continue
+    const { board, first, units } = request
     for (let slot = first; slot < first + units; slot++) {
       const doc = boards.get(board)
       assert.equal(doc['s' + slot], undefined, 'Two winners for the same unit')
-      doc['s' + slot] = key
+      doc['s' + slot] = body.ticket
     }
   }
   for (const { request, body, endUs } of blocked) {
@@ -50,11 +61,6 @@ export function auditWave(record, expected) {
   assert.equal(winners.size, perWave[plan.scenario], 'Wrong number of successful requests')
   assert.deepEqual(documents, [...boards.values()].sort((a, b) => a._id - b._id),
     'Database and receipts disagree (lost, partial or orphaned reservation)')
-  commands.forEach((value, i) => {
-    assert(Number.isInteger(value) && value >= Math.ceil(sends[i] / batchSize) && value <= sends[i],
-      'Invalid command count')
-    if (plan.mode === 'direct') assert.equal(value, sends[i], 'Missing direct write')
-  })
   if (plan.mode === 'batched' && plan.scenario === 'rush') {
     assert(commands.reduce((a, b) => a + b) < size, 'Hot-slot batching did no work')
   }

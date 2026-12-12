@@ -2,7 +2,7 @@
 
 A player wants 6–7 pm. A second wants 6:30–7:30 pm. Even though they start at different times, only one can have the middle half hour. A unique index on start time alone misses that case.
 
-[Replay file](replay.html) · [Raw evidence on GitHub Actions](https://github.com/Yash456k/NSK-Project-Public/actions/runs/48993582663) · [All four trials](summary.json) · [Reservation code](../../lab/inventory.js)
+[Play a burst](https://yash456k.github.io/NSK-Project-Public/race.html) · [Replay file](replay.html) · [Raw evidence on GitHub Actions](https://github.com/Yash456k/NSK-Project-Public/actions/runs/48993582663) · [All four trials](summary.json) · [Reservation code](../../lab/inventory.js)
 
 To see the requests arrive side by side, open the replay file on GitHub, choose **Download raw file** and open the saved HTML in a browser. It works offline. Choose a workload and press **Replay**.
 

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Watch 500 players race for one court. Explore how the Nashik Sports Klub booking lab handles competing requests, crashes and heavy traffic.">
+<title>NSK Arena · Booking stress tests</title>
+<link rel="icon" href="data:,">
+<style>/*STYLES*/</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#race" aria-label="NSK Arena home">
+    <svg viewBox="0 0 48 30" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+      <path d="M2 2H46V28H2ZM2 7H46M2 23H46M24 2V28M11 7V23M37 7V23M11 15H37"/>
+    </svg>
+    NSK <span>Arena</span>
+  </a>
+  <nav aria-label="Booking experiments">
+    <a href="#race" aria-current="page">The race</a>
+    <a href="#collision">Overlap</a>
+    <a href="#crash">Crash</a>
+    <a href="#refund">Refund</a>
+    <a href="#traffic">Traffic</a>
+    <a href="#calendar">Calendar</a>
+  </nav>
+  <a id="method" href="https://github.com/Yash456k/NSK-Project-Public/tree/6d396c01f742cd3644de3fb1c7567a3a9a4c956b/docs/arena">How it works ↗</a>
+</header>
+<main>
+<h1 class="sr">Nashik Sports Klub booking experiments</h1>
+<section data-scene="race" aria-labelledby="raceTitle">
+  <div class="intro">
+    <div class="tag">Nashik Sports Klub · Booking lab</div>
+    <h2 id="raceTitle">500 players.<em>One court.</em></h2>
+    <p>Everyone wants the same hour. Can the booking system give it to <strong>exactly one player</strong> and tell the other 499 it’s taken?</p>
+    <button class="play" id="racePlay"><span aria-hidden="true">▶</span> <b>Start the race</b></button>
+    <p class="fine">A slowed-down recording of a test with simulated players. No real courts are booked.</p>
+  </div>
+  <figure class="screen" id="stadium">
+    <div class="row"><small>Court 01 · 6–7 pm</small><span class="live" id="raceState">Ready</span></div>
+    <div class="crowd" id="topSeats" aria-hidden="true"></div>
+    <div class="court" id="raceCourt">
+      <svg viewBox="0 0 500 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 2H498V168H2ZM2 23H498M2 147H498M102 23V147M398 23V147M102 85H398"/>
+        <path stroke-dasharray="3 4" d="M250 0V170"/>
+      </svg>
+      <div class="owner" id="raceOwner">Court available</div>
+    </div>
+    <div class="crowd" id="bottomSeats" aria-hidden="true"></div>
+    <div class="scores" aria-label="Each dot represents one simulated player">
+      <div><b id="waiting">500</b><span>Waiting</span></div>
+      <div><b id="won">0</b><span>Got the slot</span></div>
+      <div><b id="lost">0</b><span>Told it’s taken</span></div>
+    </div>
+    <div class="scrub"><input id="seek" type="range" min="0" step="1" value="0" aria-label="Move through the recorded race"><output for="seek" id="elapsed"></output></div>
+    <figcaption class="raceCaption">
+      <span id="raceNote" aria-live="polite"></span>
+      <a id="raceNext" href="#collision" hidden>Try two overlapping bookings →</a>
+    </figcaption>
+  </figure>
+  <details>
+    <summary>Where did the 500 requests come from?</summary>
+    <p>This is one burst from the million-request lab. The dots follow the order the client sent the requests. Each one changes color when a reply arrives. The clock uses the actual response times. Court names and hours illustrate the test.</p>
+    <p>Three server processes compete to reserve the hour. The database checks and claims both half hours in a single update. The first request sent can still lose if another worker reaches the database first.</p>
+    <a id="comparison" href="../lab/replay.html">Compare individual and grouped writes ↗</a>
+  </details>
+</section>
+<section data-scene="collision" hidden aria-labelledby="collisionTitle">
+  <div class="intro">
+    <div class="tag">Two players · One court</div>
+    <h2 id="collisionTitle">Where’s the<em>overlap?</em></h2>
+    <p>Maya booked 6–7 pm. Pick a start time for Dev’s hour and see why checking the start time alone can sell the same court twice.</p>
+    <div class="choices" id="times" role="group" aria-label="Dev’s start time">
+      <button>6 pm</button><button aria-pressed="true">6:30 pm</button><button>7 pm</button>
+    </div>
+    <p class="fine">Try 7 pm to see two bookings fit back to back.</p>
+  </div>
+  <figure class="screen">
+    <div class="row"><small>Court 01</small><span class="live" id="overlap"></span></div>
+    <div class="hours"><span>6 pm</span><span>6:30</span><span>7 pm</span><span>7:30</span><span>8 pm</span></div>
+    <div id="lanes">
+      <span>Maya · 6–7</span><span id="second"></span><i id="shared"></i>
+    </div>
+    <div class="verdict" aria-live="polite">
+      <div><small>Check only the start</small><strong id="badRule"></strong></div>
+      <div><small>Check the full hour</small><strong id="goodRule"></strong></div>
+    </div>
+    <figcaption id="collisionNote"></figcaption>
+  </figure>
+  <details>
+    <summary>How did we check that the tests catch a double booking?</summary>
+    <p id="controlProof"></p>
+    <p>The timeline above is an illustration of the rule. The test ran against a separate, deliberately broken implementation with synthetic requests.</p>
+  </details>
+</section>
+<section data-scene="crash" hidden aria-labelledby="crashTitle">
+  <div class="intro">
+    <div class="tag">A separate test · Lost replies</div>
+    <h2 id="crashTitle">No reply.<em>Whose court?</em></h2>
+    <p>Maya gets a three-minute hold. The server crashes before it can tell her. Dev takes the slot after it expires. Can Maya’s retry accidentally take it back?</p>
+    <button id="crashPlay" class="play"><span aria-hidden="true">▶</span> <b>Play the crash</b></button>
+    <p class="fine">Follow one hold from a batch of 64 saved decisions. The names are illustrative.</p>
+  </div>
+  <figure class="screen" id="crashScreen">
+    <div class="row"><small id="phase"></small><span class="live" id="replyState"></span></div>
+    <div class="steps" role="group" aria-label="Inspect a moment">
+      <button>1. Hold</button><button>2. Crash</button><button>3. Rebook</button><button>4. Retry</button>
+    </div>
+    <div class="court" id="holder">
+      <svg viewBox="0 0 500 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 2H498V168H2ZM2 23H498M2 147H498M102 23V147M398 23V147M102 85H398"/>
+        <path stroke-dasharray="3 4" d="M250 0V170"/>
+      </svg>
+      <div class="owner" id="holderName"></div>
+    </div>
+    <figcaption class="crashStory" aria-live="polite">
+      <strong id="event"></strong>
+      <p id="crashNote"></p>
+    </figcaption>
+  </figure>
+  <details>
+    <summary>Inspect all 64 saved decisions</summary>
+    <p id="recoveryProof"></p>
+    <p>Select any receipt to see its original result. A match means the retry got the same answer, including refusals. An expired hold stays expired.</p>
+    <div id="grid" role="group" aria-label="Receipts in commit order"></div>
+    <p id="caption" aria-live="polite"></p>
+  </details>
+</section>
+<section data-scene="refund" hidden aria-labelledby="refundTitle">
+  <div class="intro">
+    <div class="tag">Private app · Simulated payment</div>
+    <h2 id="refundTitle">Paid too late.<em>Refunded twice?</em></h2>
+    <p>Maya paid for two hours, but Dev had already claimed one after her hold expired. The club sends a full refund. Then the server crashes.</p>
+    <button id="refundNext" class="play" aria-controls="refundScreen"><span aria-hidden="true">→</span> <b>Lose the reply</b></button>
+    <p class="fine">Step through the test. No real money moves.</p>
+  </div>
+  <figure class="screen" id="refundScreen">
+    <div class="row"><small>Maya’s refund</small><span class="live" id="refundPhase"></span></div>
+    <div class="steps" role="group" aria-label="Inspect the refund">
+      <button>1. Paid</button><button>2. Crash</button><button>3. Restart</button><button>4. Check</button>
+    </div>
+    <div class="ledger">
+      <div><small>Club record</small><strong id="clubState"></strong></div>
+      <svg viewBox="0 0 64 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path class="send" d="M3 15H59M49 5L59 15L49 25"/>
+        <path class="lost" d="M1 15H15M49 15H63M23 6L41 24M23 24L41 6"/>
+        <path class="back" d="M61 15H5M15 5L5 15L15 25"/>
+        <path class="match" d="M17 14L28 25L49 4"/>
+      </svg>
+      <div><small>Provider</small><strong id="providerState"></strong></div>
+    </div>
+    <div class="tally"><span>Refunds <b id="refundCount"></b></span><span>Lookups <b id="lookupCount"></b></span><span>Dev’s slot <b>Held</b></span></div>
+    <figcaption class="refundStory" aria-live="polite" aria-atomic="true">
+      <strong id="refundEvent"></strong>
+      <p id="refundNote"></p>
+    </figcaption>
+  </figure>
+  <details>
+    <summary>What did the restart test actually do?</summary>
+    <p>The real booking API ran on a disposable database. A simulated provider accepted the refund, then the test killed the API before the reply arrived. A fresh process read the existing payment record and checked the provider on its next scheduled pass. No one resent the payment notification to trigger recovery.</p>
+    <p id="refundProof"></p>
+    <p>The names and playback timing are illustrative. This scene summarizes a private application test. The public lab recordings cover different experiments. This test cannot establish how a live payment provider will behave.</p>
+  </details>
+</section>
+<section data-scene="traffic" hidden aria-labelledby="trafficTitle">
+  <div class="intro">
+    <div class="tag">Four strategies · One host</div>
+    <h2 id="trafficTitle">How fast<em>can it reply?</em></h2>
+    <p>Choose how many requests arrive each second. Each method faces the same three-second rush. Look for quick replies <strong>and zero drops</strong>.</p>
+    <div class="controls">
+      <label>Requests / sec<select id="rate"></select></label>
+      <label>Trial<select id="trial"><option value="0">1 of 2</option><option value="1">2 of 2</option></select></label>
+      <label>Compare<select id="metric"><option value="offeredP95Ms">Reply time</option><option value="winnerP95Ms">Winners only</option><option value="commands">Database calls</option></select></label>
+    </div>
+    <p class="fine" id="hint"></p>
+  </div>
+  <figure class="screen">
+    <div class="row"><small id="metricLabel"></small><small id="attempts"></small></div>
+    <div id="bars"></div>
+    <figcaption id="takeaway" aria-live="polite"></figcaption>
+  </figure>
+  <details>
+    <summary>What are the four methods and what counts as a drop?</summary>
+    <p><strong>Direct</strong> sends one database update per request. <strong>Filtered</strong> tries a conditional update and reads the blocking reservation if it fails. <strong>Fixed batch</strong> groups requests for the same court on a 2 ms timer. <strong>Adaptive</strong> skips that timer on an idle court.</p>
+    <p>At 500 outstanding requests the test client drops new arrivals. Reply time starts at the scheduled send and includes replies that say the slot is taken. Drops rank last. If the 95th percentile falls on a drop, there’s no time to plot.</p>
+    <p>These are short tests on one machine with no payments or network round trips to other hosts. They measure the lab’s fixed inventory model. Production capacity is unknown.</p>
+  </details>
+</section>
+<section data-scene="calendar" hidden aria-labelledby="calendarTitle">
+  <div class="intro">
+    <div class="tag">Private app · Local test</div>
+    <h2 id="calendarTitle">Same slots.<em id="reduction"></em></h2>
+    <p id="calText"></p>
+    <div class="choices" id="compare" role="group" aria-label="Compare calendar measurements"><button aria-pressed="true">Response size</button><button>Server time</button></div>
+    <p class="fine">This proposed change is under review. The live booking app hasn’t been changed by this experiment.</p>
+  </div>
+  <figure class="screen">
+    <div class="row"><small>Guest calendar</small><small id="calMetric"></small></div>
+    <div id="samples"></div>
+    <figcaption id="calNote" aria-live="polite"></figcaption>
+  </figure>
+  <details>
+    <summary>How was the app measured?</summary>
+    <p>On a disposable database, a guest requested a court calendar with 10,000 synthetic past bookings, 48 active entries, one cancellation and one later reservation outside the window. Ten alternating samples per query include JSON serialization. They exclude the network and browser.</p>
+    <p>The controller test requires the private application. The public verifier and traffic recordings cover the separate lab experiments. Only the aggregate calendar measurements are included here.</p>
+  </details>
+</section>
+<div class="pager">
+  <div><small id="position"></small><div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <a id="next" href="#collision"><span>Next</span> <b></b> <i>→</i></a>
+</div>
+</main>
+<footer>
+  <span>NSK Arena · Recorded tests with synthetic data</span>
+  <div><a id="ci" href="https://github.com/Yash456k/NSK-Project-Public/actions/runs/48998747256">Test run ↗</a>
+  <a id="data" href="records.ndjson.gz" download>Arena log ↓</a>
+  <a href="https://github.com/Yash456k/NSK-Project-Public">GitHub ↗</a></div>
+</footer>
+<noscript>Enable JavaScript to play the recorded tests or follow the GitHub link to read the results.</noscript>
+<script>
+const {summary, availability, rebooking, refund, race} = /*ARCHIVE*/
+/*SCRIPT*/
+</script>
+</body>
+</html>

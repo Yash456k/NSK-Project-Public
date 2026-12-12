@@ -7,7 +7,7 @@ on:
       profile:
         description: HTTP reservation workload
         type: choice
-        options: [smoke, million]
+        options: [smoke, million, arena]
         default: smoke
 permissions:
   contents: read
@@ -25,10 +25,20 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
+      - name: Check that the offline replay matches the archived measurements
+        run: |
+          npm run arena:build
+          git diff --exit-code -- docs/arena/index.html
       - name: Run HTTP races and independently replay all receipts
         run: npm run lab -- "$PROFILE"
         env:
-          PROFILE: ${{ inputs.profile || 'smoke' }}
+          PROFILE: ${{ inputs.profile == 'million' && 'million' || 'smoke' }}
+      - name: Exercise holds, lost replies, negative controls and paced traffic
+        run: |
+          npm run arena -- "$PROFILE"
+          npm run arena:verify -- "out/arena-$PROFILE"
+        env:
+          PROFILE: ${{ inputs.profile == 'arena' && 'full' || 'smoke' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: booking-evidence-${{ github.run_id }}
