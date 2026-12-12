@@ -4,11 +4,14 @@ import { readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { createGunzip } from 'node:zlib'
 import { join } from 'node:path'
-import { auditBoard, operations } from './lifecycle.js'
+import { auditBoard, auditCrash, operations } from './lifecycle.js'
 import { auditControl, auditTraffic } from './load.js'
 
 const directory = process.argv[2] ?? 'out/arena-smoke'
 const report = JSON.parse(await readFile(join(directory, 'summary.json'), 'utf8'))
+const published = process.argv[3] === '--published'
+const archive = async name => JSON.parse(await readFile(new URL('../docs/arena/' + name, import.meta.url), 'utf8'))
+if (published) assert.deepEqual(report, await archive('summary.json'))
 assert(['smoke', 'full'].includes(report.profile))
 const full = report.profile === 'full'
 const expected = full ? 1000 : 8
@@ -30,27 +33,11 @@ for await (const line of input) {
     }))
   } else if (record.type === 'crash') {
     assert(!crash)
-    assert.equal(record.signal, 'SIGKILL')
-    assert.equal(calls.length, 64 + 2 + 64 + 16)
-    assert.equal(record.before.revision, 1)
-    assert.equal(record.before.log.length, 64)
-    assert(calls.slice(0, 64).every((call) => call.lost && !call.body))
-    assert(calls.slice(64).every((call) => !call.lost && call.body))
-    assert.deepEqual(calls.slice(0, 64).map((r) => r.op), calls.slice(66, 130).map((r) => r.op))
-    assert.equal(doc._id, 5000)
-    assert.deepEqual(calls[64].op, { board: 5000, kind: 'tick', id: 64, time: 180000 })
-    assert.deepEqual(calls[65].op, { board: 5000, kind: 'hold', id: 65, first: 0, units: 2 })
-    assert(record.before.holds.some(h => h.ref === 0 && h.first === 0 && h.end === 2 && !h.paid && h.until === 180000))
-    for (const [i, rival] of calls.slice(130).entries()) {
-      assert.deepEqual(rival.op, { board: 5000, kind: 'hold', id: 66 + i, first: 1, units: 2 })
+    crash = auditCrash(record)
+    if (published) {
+      const excerpt = doc.log.filter(({ op }) => [0, 64, 65].includes(op.id))
+      assert.deepEqual(excerpt, await archive('rebooking.json'), 'Rebooking tiles do not match the archive')
     }
-    auditBoard(record.before, calls.slice(0, 64))
-    auditBoard(doc, calls)
-    assert.deepEqual(doc.log.slice(0, 64), record.before.log)
-    assert.equal(calls[65].body.outcome, 'held')
-    assert(doc.holds.some((h) => h.ref === 65 && h.first === 0 && h.end === 2))
-    assert(calls.slice(130).every((r) => r.body.outcome === 'conflict'))
-    crash = { lost: 64, recovered: 64, rivals: 16, outcomes: record.before.log.map((e) => e.receipt.outcome) }
   } else if (record.type === 'lifecycle') {
     assert(Number.isInteger(doc._id) && doc._id >= 0 && doc._id < expected && !boards.has(doc._id))
     boards.add(doc._id)

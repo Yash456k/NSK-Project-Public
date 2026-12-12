@@ -22,6 +22,8 @@ export async function control({ db, wave }, scenario, seed, save) {
 
 export function auditControl(record, plan) {
   const { scenario, seed } = plan
+  assert.equal(plan.mode, 'startOnly')
+  assert(['rush', 'mixed'].includes(scenario))
   let caught = false
   try {
     auditWave(record, plan)
@@ -29,8 +31,36 @@ export function auditControl(record, plan) {
     if (!(error instanceof assert.AssertionError) || !error.message.includes('Two winners for the same unit')) throw error
     caught = true
   }
-  const accepted = record.receipts.filter((r) => r.status === 200).length
-  assert(record.receipts.every((r) => [200, 409].includes(r.status)))
+  // A deliberately wrong rule still has to work exactly as specified. A
+  // refusal needs a winner at that start, even in a wave with overlapping wins.
+  const starts = new Map(), boards = new Map()
+  for (const { request, status, body, startUs } of record.receipts) {
+    if (status !== 200) continue
+    const { board, first, units } = request
+    const key = board + '/' + first
+    assert(!starts.has(key), 'Two winners at the same start')
+    starts.set(key, startUs)
+    if (!boards.has(board)) boards.set(board, new Map())
+    const cells = boards.get(board)
+    for (let i = first; i < first + units; i++) {
+      if (!cells.has('s' + i)) cells.set('s' + i, new Set())
+      cells.get('s' + i).add(body.ticket)
+    }
+  }
+  for (const { request, status, body, endUs } of record.receipts) {
+    if (status !== 409) continue
+    assert.deepEqual(body, { blocked: request.first })
+    assert(starts.get(request.board + '/' + request.first) <= endUs, 'No competing start')
+  }
+  // The archived projection stores the last observed ticket per unit. For
+  // a contested unit that can be either owner, never an unrelated ticket.
+  assert.deepEqual(record.documents.map(d => d._id), [...boards.keys()].sort((a, b) => a - b))
+  for (const { _id, ...doc } of record.documents) {
+    const cells = boards.get(_id)
+    assert.equal(Object.keys(doc).length, cells.size)
+    for (const [slot, tickets] of cells) assert(tickets.has(doc[slot]), 'Unrelated control ticket')
+  }
+  const accepted = starts.size
   assert.equal(accepted, scenario === 'rush' ? 1 : 97)
   assert.equal(caught, scenario !== 'rush')
   return { scenario, seed, accepted, caught }

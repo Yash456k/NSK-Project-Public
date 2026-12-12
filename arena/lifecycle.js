@@ -179,11 +179,43 @@ export async function recover({ db, servers, restart }, save) {
     submit(servers[(i + 1) % servers.length], op)))
   const after = await collection.findOne({ _id: board })
   const calls = [...lost, tick, next, ...retries]
-  auditBoard(after, calls)
-  assert.deepEqual(after.log.slice(0, batchSize), before.log)
-  assert(retries.slice(batchSize).every((r) => r.body.outcome === 'conflict'))
-  assert(after.holds.some((h) => h.ref === 65 && h.first === 0 && h.end === 2))
-  await save({ type: 'crash', before, doc: after, calls, signal: 'SIGKILL' })
-  return { lost: lost.length, recovered: retries.length - rivals.length, rivals: rivals.length,
-    outcomes: before.log.map(({ receipt }) => receipt.outcome) }
+  const record = { type: 'crash', before, doc: after, calls, signal: 'SIGKILL' }
+  const summary = auditCrash(record)
+  await save(record)
+  return summary
+}
+
+export function auditCrash(record) {
+  const { calls, doc } = record
+  assert.equal(record.signal, 'SIGKILL')
+  assert.equal(calls.length, 64 + 2 + 64 + 16)
+  assert.equal(record.before.revision, 1)
+  assert.equal(record.before.log.length, 64)
+  assert(calls.slice(0, 64).every((call) => call.lost && !call.body))
+  assert(calls.slice(64).every((call) => !call.lost && call.body))
+  const lost = calls.slice(0, 64)
+  const [tick, rebook] = calls.slice(64, 66)
+  const retries = calls.slice(66, 130)
+  const rivals = calls.slice(130)
+  // Replays share IDs with the first attempts. Check their own timestamps
+  // separately from the commit-order model, which uses the first invocation.
+  assert(lost.every(r => r.end <= tick.start), 'Clock advanced before all lost replies')
+  assert(tick.end <= rebook.start, 'Rebooking preceded the clock advance')
+  assert(calls.slice(66).every(r => r.start >= rebook.end), 'Retry or rival preceded rebooking')
+  assert.deepEqual(lost.map(r => r.op), retries.map(r => r.op))
+  assert.equal(doc._id, 5000)
+  assert.deepEqual(tick.op, { board: 5000, kind: 'tick', id: 64, time: 180000 })
+  assert.deepEqual(rebook.op, { board: 5000, kind: 'hold', id: 65, first: 0, units: 2 })
+  assert(record.before.holds.some(h => h.ref === 0 && h.first === 0 && h.end === 2 && !h.paid && h.until === 180000))
+  for (const [i, rival] of rivals.entries()) {
+    assert.deepEqual(rival.op, { board: 5000, kind: 'hold', id: 66 + i, first: 1, units: 2 })
+  }
+  auditBoard(record.before, lost)
+  auditBoard(doc, calls)
+  assert.deepEqual(doc.log.slice(0, 64), record.before.log)
+  assert.equal(rebook.body.outcome, 'held')
+  assert(doc.holds.some((h) => h.ref === 65 && h.first === 0 && h.end === 2))
+  assert(rivals.every((r) => r.body.outcome === 'conflict'))
+  return { lost: lost.length, recovered: retries.length, rivals: rivals.length,
+    outcomes: record.before.log.map(e => e.receipt.outcome) }
 }

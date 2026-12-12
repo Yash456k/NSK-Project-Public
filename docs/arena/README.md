@@ -64,9 +64,11 @@ mkdir -p out/archive
 cp docs/arena/summary.json out/archive/
 curl -fLsS https://yash456k.github.io/NSK-Project-Public/records.ndjson.gz -o out/archive/records.ndjson.gz
 echo '05d476a089384df84c8b16e3eaa4b3a91d90c342bfb495d27ceefc5a7fef2d9f  out/archive/records.ndjson.gz' | sha256sum -c -
-npm run arena:verify -- out/archive
+npm run arena:verify -- out/archive --published
 ```
 
-The [verifier](../../arena/verify.js) checks the workload schedule, replays recorded decisions, compares snapshots and rebuilds metrics from the HTTP observations. Worker command counters and process signals are reported by the harness and checked for consistency. Replay cannot authenticate the machine or independently observe a process death. Warm-ups are excluded. The CI artifact also contains the original recording under `arena-full/` while GitHub retains it.
+The [verifier](../../arena/verify.js) checks the workload schedule, replays recorded decisions, compares snapshots and rebuilds metrics from the HTTP observations. It checks all 500 control receipts, including responses after a planted overlap. It also checks that the clock advance followed the lost replies and that every retry and rival started after rebooking completed. The `--published` option compares the summary and [three events highlighted in the replay](rebooking.json) with the archived run.
+
+Worker command counters and process signals are reported by the harness and checked for consistency. Replay cannot authenticate the machine or independently observe a process death. Warm-ups are excluded. The CI artifact also contains the original recording under `arena-full/` while GitHub retains it.
 
 Run `npm run arena:build` after changing the [page template](../../arena/page.html) or the archived measurements. The generated [viewer](index.html) works offline. The separate [500-player burst replay](../lab/README.md) comes from an earlier paired experiment.

@@ -1,12 +1,80 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { applyBatch, blank, commit, ttl } from '../arena/leases.js'
-import { auditBoard } from '../arena/lifecycle.js'
-import { auditTraffic, traffic } from '../arena/load.js'
+import { auditBoard, auditCrash } from '../arena/lifecycle.js'
+import { auditControl, auditTraffic, traffic } from '../arena/load.js'
+import { offers, workers } from '../lab/workload.js'
 
 const hold = (id, first = 0) => ({ board: 0, id, first, kind: 'hold', units: 2 })
 const update = (kind, id, ref) => ({ board: 0, kind, id, ref })
 const tick = (id, time) => ({ board: 0, kind: 'tick', id, time })
+
+test('a valid replay receipt cannot hide a request sent before the replacement was booked', () => {
+  const doc = blank(5000)
+  const onBoard = op => ({ ...op, board: doc._id })
+  const attempts = Array.from({ length: 64 }, (_, id) => onBoard(hold(id)))
+  const original = applyBatch(doc, attempts)
+  const before = structuredClone(doc)
+  const calls = attempts.map(op => ({ op, lost: true, start: 0, end: 1 }))
+  const send = (op, start) => calls.push({ op, start, end: start + 1, body: applyBatch(doc, [op])[0] })
+  send(onBoard(tick(64, 180000)), 2)
+  send(onBoard(hold(65)), 4)
+  attempts.forEach((op, i) => calls.push({ op, body: original[i], start: 6, end: 7 }))
+  for (let id = 66; id < 82; id++) send(onBoard(hold(id, 1)), 6)
+  const record = { doc, before, calls, signal: 'SIGKILL' }
+  assert.equal(auditCrash(record).recovered, 64)
+  for (const [index, time, error] of [
+    [64, 0.9, /all lost replies/], [65, 2.9, /clock advance/],
+    [66, 0, /preceded rebooking/], [129, 4.9, /preceded rebooking/], [145, 4.9, /preceded rebooking/],
+  ]) {
+    const forged = structuredClone(record)
+    forged.calls[index].start = time
+    assert.throws(() => auditCrash(forged), error)
+  }
+})
+
+function startOnly(scenario) {
+  const plan = { mode: 'startOnly', seed: 456, scenario, trial: 0, wave: 0 }
+  const starts = new Set(), boards = new Map()
+  const receipts = offers(scenario, plan.seed).map((request, i) => {
+    const { board, first, units, id } = request
+    const call = { request, worker: i % workers, startUs: 1, endUs: 2 }
+    const key = board + '/' + first
+    if (starts.has(key)) return { ...call, status: 409, body: { blocked: first } }
+    starts.add(key)
+    const ticket = [id, first, units].join('/')
+    if (!boards.has(board)) boards.set(board, { _id: board })
+    for (let j = first; j < first + units; j++) boards.get(board)['s' + j] = ticket
+    return { ...call, status: 200, body: { ticket } }
+  })
+  const documents = [...boards.values()].sort((a,b) => a._id - b._id)
+  return { plan, receipts, documents, commands: [167, 167, 166], elapsedUs: 3 }
+}
+
+test('the start-only control accepts a single start and detects staggered overlaps', () => {
+  for (const scenario of ['rush', 'mixed']) {
+    const record = startOnly(scenario)
+    assert.deepEqual(auditControl(record, record.plan), {
+      scenario, seed: 456, accepted: scenario === 'rush' ? 1 : 97, caught: scenario === 'mixed',
+    })
+  }
+})
+
+test('a planted overlap cannot hide corrupt later responses or missing control data', () => {
+  const record = startOnly('mixed')
+  const corrupt = (change, error = assert.AssertionError) => {
+    const copy = structuredClone(record)
+    change(copy)
+    assert.throws(() => auditControl(copy, record.plan), error)
+  }
+  corrupt(r => { r.receipts.at(-1).endUs = 0 }, /Invalid client clock/)
+  corrupt(r => { r.receipts.at(-1).request.id++ }, /seed/)
+  corrupt(r => { r.receipts.at(-1).body.blocked++ })
+  corrupt(r => { r.receipts.findLast(x => x.status === 200).body.ticket = 'fake' }, /another request/)
+  corrupt(r => { r.commands[2]-- }, /Missing direct write/)
+  corrupt(r => { r.documents[0].s12 = 'fake' }, /Unrelated control ticket/)
+  corrupt(r => { r.documents.pop() })
+})
 
 test('batch boundaries preserve cancellation, expiry, replacement and duplicate receipts', () => {
   const doc = blank(0)
